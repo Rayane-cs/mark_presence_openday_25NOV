@@ -24,7 +24,7 @@ INSERT INTO email_logs (
     provider_message_id,
     error_message
 )
-SELECT id, 1, 'sent', 'fake_resend_msg_0001', NULL
+SELECT id, 1, 'sent', 'fake_smtp_msg_0001', NULL
 FROM attendances
 WHERE registration_number = 'TEST-0001';
 

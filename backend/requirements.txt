@@ -3,7 +3,6 @@ SQLAlchemy
 PyMySQL
 cryptography
 bcrypt
-resend
 flask-cors
 python-dotenv
 pytest

@@ -33,7 +33,7 @@ class Attendance(Base):
             name="chk_attendances_level",
         ),
         CheckConstraint(
-            "email_status IN ('pending', 'sent', 'failed')",
+            "email_status IN ('pending', 'sending', 'sent', 'failed')",
             name="chk_attendances_email_status",
         ),
     )

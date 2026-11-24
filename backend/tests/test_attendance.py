@@ -222,3 +222,25 @@ def test_invalid_fields_unknown_fields_and_bad_requests_return_422_and_never_hit
     assert hook_calls == []
     with session_factory() as session:
         assert session.scalars(select(Attendance)).all() == []
+
+
+def test_missing_gmail_config_skips_email_logs_warning_and_keeps_pending(tmp_path, caplog):
+    app, session_factory = _make_test_app(tmp_path)
+    app.config.update({"GMAIL_USER": "", "GMAIL_APP_PASSWORD": "", "MAIL_FROM": ""})
+
+    with caplog.at_level("WARNING"):
+        res = app.test_client().post("/api/attendance", json=_sample_payload())
+
+    assert res.status_code == 201
+    assert res.get_json()["email_status"] == "pending"
+    assert "Gmail SMTP not configured" in caplog.text
+
+    # Confirm 'sending' status is accepted by the model/DB CHECK constraint.
+    with session_factory() as session:
+        row = session.scalar(select(Attendance))
+        assert row is not None
+        row.email_status = "sending"
+        session.commit()
+        session.refresh(row)
+        assert row.email_status == "sending"
+

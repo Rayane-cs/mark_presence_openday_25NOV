@@ -7,7 +7,7 @@ Web application for students to mark their presence at the InfoBrains club unive
 - **Frontend:** React (Vite) on Vercel
 - **Backend:** Flask (Python serverless) on Vercel
 - **Database:** MySQL on Railway
-- **Email:** Resend
+- **Email:** Gmail SMTP
 
 ## Folder Map
 

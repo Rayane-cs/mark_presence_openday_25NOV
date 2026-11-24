@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS attendances (
     level CHAR(2) NOT NULL,
     email VARCHAR(254) NOT NULL,
     -- Tracks latest email delivery outcome; initial insert commits as 'pending'
-    -- before calling Resend so attendance is never lost on email failure.
+    -- before calling Gmail SMTP so attendance is never lost on email failure.
     email_status VARCHAR(10) NOT NULL DEFAULT 'pending',
     email_sent_at DATETIME NULL,
     created_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS attendances (
     -- Enforce allowed academic tracks, levels, and delivery states at DB level
     CONSTRAINT chk_attendances_specialty CHECK (specialty IN ('INFORMATIQUE', 'MATH', 'PHYS', 'CHIM')),
     CONSTRAINT chk_attendances_level CHECK (level IN ('L1', 'L2', 'L3', 'M1', 'M2')),
-    CONSTRAINT chk_attendances_email_status CHECK (email_status IN ('pending', 'sent', 'failed'))
+    CONSTRAINT chk_attendances_email_status CHECK (email_status IN ('pending', 'sending', 'sent', 'failed'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------------

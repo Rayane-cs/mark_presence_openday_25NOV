@@ -51,14 +51,21 @@ Confirm in `SHOW CREATE TABLE attendances`:
 - `UNIQUE KEY uq_registration (registration_number)`
 - `CHECK` constraints for `specialty`, `level`, and `email_status`
 
+## Migrations (Existing Databases)
+
+If you already executed an earlier version of `schema.sql` in Railway before `'sending'` was added:
+
+1. Run [`migrations/001_email_status_sending.sql`](./migrations/001_email_status_sending.sql) in Railway's **Data / Query** tab (or via `mysql "$MYSQL_PUBLIC_URL" < database/migrations/001_email_status_sending.sql`).
+2. Verify with `SHOW CREATE TABLE attendances;` that `chk_attendances_email_status` includes `'pending'`, `'sending'`, `'sent'`, and `'failed'`.
+
 ## Transaction Approach
 
 When a student marks presence:
 1. The backend inserts the row into `attendances` with `email_status = 'pending'` and **commits immediately**.
-2. Only **after** the DB commit succeeds does the backend call Resend to send the confirmation email.
-3. A second, short DB update sets `email_status` (`'sent'` or `'failed'`) and `email_sent_at`, and appends an audit row to `email_logs` with `attempt_no`.
+2. Only **after** the DB commit succeeds does the backend claim `'sending'` (if configured) and send the confirmation email via Gmail SMTP.
+3. A final DB update sets `email_status` (`'sent'` or `'failed'`) and `email_sent_at`, and appends an audit row to `email_logs` with `attempt_no`.
 
-Why commit first: holding an open MySQL transaction during an external HTTP call exhausts serverless DB connections and locks rows if Resend is slow or fails. Committing first guarantees the student's attendance is preserved even when email delivery fails or needs a retry.
+Why commit first: holding an open MySQL transaction during an external SMTP call exhausts serverless DB connections and locks rows if Gmail SMTP is slow or fails. Committing first guarantees the student's attendance is preserved even when email delivery fails or needs a retry.
 
 ## Rollback Notes
 
