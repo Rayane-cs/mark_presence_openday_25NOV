@@ -38,8 +38,8 @@
   ],
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "https://attendacebackend-henna.vercel.app/api/$1"
+      "source": "/api/:path*",
+      "destination": "https://attendacebackend-henna.vercel.app/api/:path*"
     },
     {
       "source": "/(.*)",

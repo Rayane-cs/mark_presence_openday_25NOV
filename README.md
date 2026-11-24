@@ -25,7 +25,8 @@ Web application for students to mark their presence at the InfoBrains club unive
 - **Frontend dev (`frontend/vite.config.js`):** runs Vite on `http://localhost:5173` and proxies `/api/*` to Flask at `http://127.0.0.1:5000`.
 - **Environment files:** copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env`. Never commit `.env` files.
 - **`FLASK_ENV`:** use `development` locally so session cookies work over `http://localhost`; set `production` on Vercel so cookies enforce `Secure` over HTTPS and debug stays off.
-- **Same-origin proxy in production:** `frontend/vercel.json` proxies `/api/(.*)` to the Vercel backend project so the browser sends cookies first-party (`SameSite=Strict`, `credentials: "same-origin"`).
+- **Same-origin proxy in production:** `frontend/vercel.json` proxies `/api/:path*` to the Vercel backend project so the browser sends cookies first-party (`SameSite=Strict`, `credentials: "same-origin"`) and the CSP `connect-src 'self'` is never violated.
+- **`VITE_API_BASE_URL` must be `/api`** in both local and Vercel environments. Setting it to the backend URL (`https://…vercel.app`) breaks the proxy, exposes the backend origin to the browser, and triggers CSP violations.
 
 ## Deployment Guide
 
@@ -73,13 +74,13 @@ Web application for students to mark their presence at the InfoBrains club unive
 
 ### 4. Vercel Frontend Project (`Root Directory: frontend`)
 
-1. Update `frontend/vercel.json` rewrite destination for `/api/(.*)` from `https://YOUR_BACKEND_PROJECT.vercel.app/api/$1` to your deployed backend URL.
+1. Confirm `frontend/vercel.json` rewrite destination already points to your deployed backend URL (`https://attendacebackend-henna.vercel.app/api/:path*`). Update it only if the backend URL changes.
 2. Import the repository as a second Vercel project and set **Root Directory** to `frontend` (Build Command: `npm run build`, Output Directory: `dist`).
 3. Configure **Production** and **Preview** environment variables:
 
 | Variable | Production | Preview | Notes |
 | --- | --- | --- | --- |
-| `VITE_API_BASE_URL` | Required | Required | Set to `/api` (uses `frontend/vercel.json` proxy) |
+| `VITE_API_BASE_URL` | `/api` | `/api` | **Must be `/api`** — never the backend URL; the proxy in `vercel.json` forwards to the backend |
 | `VITE_ADMIN_PATH` | Required | Required | Set to `/private-rk25` (keep in sync with `robots.txt` & `vercel.json`) |
 | `VITE_EVENT_NAME` | Optional | Optional | Defaults to `InfoBrains Open Day` |
 | `VITE_EVENT_DATE` | Optional | Optional | Defaults to `November 25, 2026` |
