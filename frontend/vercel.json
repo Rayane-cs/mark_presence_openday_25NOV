@@ -39,7 +39,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://YOUR_BACKEND_PROJECT.vercel.app/api/$1"
+      "destination": "https://attendacebackend-henna.vercel.app/api/$1"
     },
     {
       "source": "/(.*)",
