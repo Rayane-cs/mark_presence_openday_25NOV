@@ -11,7 +11,6 @@ import {
 import {
   ArrowRightIcon,
   CalendarIcon,
-  CheckCircleIcon,
   GraduationIcon,
   HashIcon,
   MailIcon,
@@ -136,9 +135,6 @@ export function PublicAttendancePage() {
       <PageShell narrow>
         <section className="ib-success-stage" aria-labelledby="success-heading">
           <div className="ib-success-emblem" aria-hidden="true">
-            <span className="ib-sparkle ib-sparkle--tl" />
-            <span className="ib-sparkle ib-sparkle--tr" />
-            <span className="ib-sparkle ib-sparkle--bl" />
             <div className="ib-success-ring-outer">
               <div className="ib-success-ring-inner">
                 <svg
@@ -161,10 +157,7 @@ export function PublicAttendancePage() {
             You&apos;re marked present!
           </h1>
 
-          <div className="ib-verified-pill">
-            <CheckCircleIcon size={15} />
-            <span>Attendance Confirmed</span>
-          </div>
+          <p className="ib-success-subtext">Attendance confirmed for {EVENT_INFO.name}.</p>
 
           <Card
             title="Attendance Summary"
@@ -255,15 +248,12 @@ export function PublicAttendancePage() {
     <PageShell variant="wide">
       <div className="ib-hero-layout">
         <section className="ib-hero-copy" aria-labelledby="hero-heading">
-          <p className="ib-hero-kicker">
-            <span className="ib-live-dot ib-live-dot--cyan" aria-hidden="true" />
-            <span>
-              {EVENT_INFO.name.toUpperCase()} &middot; {EVENT_INFO.date.toUpperCase()}
-            </span>
+          <p className="ib-hero-eyebrow">
+            {EVENT_INFO.name} &middot; {EVENT_INFO.date}
           </p>
 
           <h1 id="hero-heading" className="ib-hero-title">
-            Welcome to the <span className="ib-gradient-text">Open Day</span>
+            Welcome to the <span className="ib-hero-title--accent">Open Day</span>
           </h1>
 
           <p className="ib-hero-subtitle">
@@ -271,16 +261,18 @@ export function PublicAttendancePage() {
             academic community.
           </p>
 
-          <div className="ib-hero-pills">
-            <span className="ib-dark-pill">
+          <dl className="ib-hero-meta">
+            <div className="ib-hero-meta-item">
               <CalendarIcon size={15} />
-              <span>{EVENT_INFO.date}</span>
-            </span>
-            <span className="ib-dark-pill">
+              <dt className="ib-sr-only">Date</dt>
+              <dd>{EVENT_INFO.date}</dd>
+            </div>
+            <div className="ib-hero-meta-item">
               <MapPinIcon size={15} />
-              <span>{EVENT_INFO.location}</span>
-            </span>
-          </div>
+              <dt className="ib-sr-only">Location</dt>
+              <dd>{EVENT_INFO.location}</dd>
+            </div>
+          </dl>
 
           <div className="ib-hero-visual" aria-hidden="true">
             <img

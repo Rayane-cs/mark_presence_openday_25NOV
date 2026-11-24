@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import circuitPatternUrl from '../assets/circuit-pattern.svg'
 import logoUrl from '../assets/logo-icon.png'
 import { EVENT_INFO } from '../lib/validation.js'
 import { CalendarIcon } from './Icons.jsx'
@@ -15,21 +14,6 @@ export function PageShell({
 
   return (
     <div className={`ib-page ib-page--${layoutVariant}`}>
-      <div className="ib-bg-decor" aria-hidden="true">
-        <div className="ib-bg-grid" />
-        <img
-          src={circuitPatternUrl}
-          alt=""
-          width={800}
-          height={500}
-          loading="lazy"
-          decoding="async"
-          className="ib-bg-circuit"
-        />
-        <div className="ib-bg-glow ib-bg-glow--left" />
-        <div className="ib-bg-glow ib-bg-glow--right" />
-      </div>
-
       {layoutVariant !== 'auth' && (
         <header className="ib-header">
           <div className={`ib-header-inner ${layoutVariant === 'wide' ? 'ib-container--wide' : ''}`.trim()}>
@@ -45,9 +29,7 @@ export function PageShell({
               <span className="ib-brand-name">InfoBrains</span>
               {headerSubtitle ? (
                 <span className="ib-brand-divider">{headerSubtitle}</span>
-              ) : (
-                <span className="ib-brand-tag">OPEN DAY</span>
-              )}
+              ) : null}
             </Link>
 
             <p className="ib-event-meta">
