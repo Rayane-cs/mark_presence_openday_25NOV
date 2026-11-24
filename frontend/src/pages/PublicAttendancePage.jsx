@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import heroBrainUrl from '../assets/hero-brain.webp'
 import {
   Alert,
   Card,
@@ -7,6 +8,16 @@ import {
   SubmitButton,
   TextField,
 } from '../components/index.js'
+import {
+  ArrowRightIcon,
+  CalendarIcon,
+  CheckCircleIcon,
+  GraduationIcon,
+  HashIcon,
+  MailIcon,
+  MapPinIcon,
+  UserIcon,
+} from '../components/Icons.jsx'
 import { PageShell } from '../components/PageShell.jsx'
 import { ApiError, api } from '../lib/api.js'
 import { formatAlgiersDateTime } from '../lib/time.js'
@@ -74,6 +85,7 @@ export function PublicAttendancePage() {
     try {
       const response = await api.post('/attendance', cleaned)
       submittingRef.current = false
+      setIsSubmitting(false)
       setSubmitted(response)
     } catch (err) {
       submittingRef.current = false
@@ -109,17 +121,106 @@ export function PublicAttendancePage() {
     }
   }
 
+  function handleReset() {
+    setSubmitted(null)
+    setForm(INITIAL_FORM)
+    setFieldErrors({})
+    setStatusBanner(null)
+  }
+
   if (submitted) {
     const emailFailed = submitted.email_status === 'failed'
     const emailSent = submitted.email_status === 'sent'
 
     return (
       <PageShell narrow>
-        <Card
-          title="Attendance Confirmed"
-          subtitle={`${EVENT_INFO.name} · ${EVENT_INFO.date}`}
-        >
-          <div className="ib-live-region" aria-live="polite">
+        <section className="ib-success-stage" aria-labelledby="success-heading">
+          <div className="ib-success-emblem" aria-hidden="true">
+            <span className="ib-sparkle ib-sparkle--tl" />
+            <span className="ib-sparkle ib-sparkle--tr" />
+            <span className="ib-sparkle ib-sparkle--bl" />
+            <div className="ib-success-ring-outer">
+              <div className="ib-success-ring-inner">
+                <svg
+                  width="38"
+                  height="38"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <h1 id="success-heading" className="ib-success-title">
+            You&apos;re marked present!
+          </h1>
+
+          <div className="ib-verified-pill">
+            <CheckCircleIcon size={15} />
+            <span>Attendance Confirmed</span>
+          </div>
+
+          <Card
+            title="Attendance Summary"
+            headingAs="h2"
+            badge={EVENT_INFO.date}
+            className="ib-summary-card"
+          >
+            <dl className="ib-summary-list">
+              <div className="ib-summary-row">
+                <dt>
+                  <UserIcon size={15} />
+                  <span>Full Name</span>
+                </dt>
+                <dd>{submitted.full_name}</dd>
+              </div>
+              <div className="ib-summary-row">
+                <dt>
+                  <HashIcon size={15} />
+                  <span>Registration Number</span>
+                </dt>
+                <dd className="ib-mono">{submitted.registration_number}</dd>
+              </div>
+              <div className="ib-summary-row">
+                <dt>
+                  <GraduationIcon size={15} />
+                  <span>Specialty</span>
+                </dt>
+                <dd>{SPECIALTY_LABELS[submitted.specialty] || submitted.specialty}</dd>
+              </div>
+              <div className="ib-summary-row">
+                <dt>
+                  <GraduationIcon size={15} />
+                  <span>Level</span>
+                </dt>
+                <dd>{submitted.level}</dd>
+              </div>
+              <div className="ib-summary-row">
+                <dt>
+                  <MailIcon size={15} />
+                  <span>Email</span>
+                </dt>
+                <dd>{submitted.email}</dd>
+              </div>
+              {submitted.created_at && (
+                <div className="ib-summary-row">
+                  <dt>
+                    <CalendarIcon size={15} />
+                    <span>Checked In</span>
+                  </dt>
+                  <dd>{formatAlgiersDateTime(submitted.created_at)}</dd>
+                </div>
+              )}
+            </dl>
+          </Card>
+
+          <div className="ib-live-region ib-success-notice" aria-live="polite">
             {emailFailed ? (
               <Alert variant="warning" title="Presence recorded — email delayed">
                 Your attendance is registered! However, we could not send the confirmation
@@ -127,141 +228,180 @@ export function PublicAttendancePage() {
                 screenshot this page for your records.
               </Alert>
             ) : (
-              <Alert variant="success" title="You are marked present">
-                {emailSent
-                  ? `A confirmation email has been sent to ${submitted.email}.`
-                  : `A confirmation email is on its way to ${submitted.email}.`}
-              </Alert>
+              <div className="ib-mail-banner" role="status">
+                <MailIcon size={18} />
+                <span>
+                  {emailSent
+                    ? `A confirmation email has been sent to ${submitted.email}.`
+                    : `A confirmation email is on its way to ${submitted.email}.`}
+                </span>
+              </div>
             )}
           </div>
 
-          <dl className="ib-summary-list">
-            <div className="ib-summary-row">
-              <dt>Event</dt>
-              <dd>
-                {EVENT_INFO.name} ({EVENT_INFO.date})
-              </dd>
-            </div>
-            <div className="ib-summary-row">
-              <dt>Full Name</dt>
-              <dd>{submitted.full_name}</dd>
-            </div>
-            <div className="ib-summary-row">
-              <dt>Registration Number</dt>
-              <dd className="ib-mono">{submitted.registration_number}</dd>
-            </div>
-            <div className="ib-summary-row">
-              <dt>Specialty</dt>
-              <dd>{SPECIALTY_LABELS[submitted.specialty] || submitted.specialty}</dd>
-            </div>
-            <div className="ib-summary-row">
-              <dt>Level</dt>
-              <dd>{submitted.level}</dd>
-            </div>
-            <div className="ib-summary-row">
-              <dt>Email</dt>
-              <dd>{submitted.email}</dd>
-            </div>
-            {submitted.created_at && (
-              <div className="ib-summary-row">
-                <dt>Checked In</dt>
-                <dd>{formatAlgiersDateTime(submitted.created_at)}</dd>
-              </div>
-            )}
-          </dl>
-        </Card>
+          <button
+            type="button"
+            onClick={handleReset}
+            className="ib-btn ib-btn--primary ib-btn--full"
+          >
+            Done
+          </button>
+        </section>
       </PageShell>
     )
   }
 
   return (
-    <PageShell narrow>
-      <Card
-        title="Mark Your Presence"
-        subtitle={`${EVENT_INFO.name} · ${EVENT_INFO.date}. Enter your university details once to confirm attendance.`}
-      >
-        <form className="ib-form" onSubmit={handleSubmit} noValidate>
-          <div className="ib-live-region" aria-live="polite">
-            {statusBanner && (
-              <Alert variant={statusBanner.variant} title={statusBanner.title}>
-                {statusBanner.message}
-              </Alert>
-            )}
+    <PageShell variant="wide">
+      <div className="ib-hero-layout">
+        <section className="ib-hero-copy" aria-labelledby="hero-heading">
+          <p className="ib-hero-kicker">
+            <span className="ib-live-dot ib-live-dot--cyan" aria-hidden="true" />
+            <span>
+              {EVENT_INFO.name.toUpperCase()} &middot; {EVENT_INFO.date.toUpperCase()}
+            </span>
+          </p>
+
+          <h1 id="hero-heading" className="ib-hero-title">
+            Welcome to the <span className="ib-gradient-text">Open Day</span>
+          </h1>
+
+          <p className="ib-hero-subtitle">
+            Confirm your attendance, explore tech projects, and join our InfoBrains
+            academic community.
+          </p>
+
+          <div className="ib-hero-pills">
+            <span className="ib-dark-pill">
+              <CalendarIcon size={15} />
+              <span>{EVENT_INFO.date}</span>
+            </span>
+            <span className="ib-dark-pill">
+              <MapPinIcon size={15} />
+              <span>{EVENT_INFO.location}</span>
+            </span>
           </div>
 
-          <TextField
-            label="Full Name"
-            name="full_name"
-            value={form.full_name}
-            onChange={handleFieldChange('full_name')}
-            placeholder="e.g. Amine Benali"
-            autoComplete="name"
-            maxLength={120}
-            error={fieldErrors.full_name}
-            disabled={isSubmitting}
-            required
-          />
+          <div className="ib-hero-visual" aria-hidden="true">
+            <img
+              src={heroBrainUrl}
+              alt=""
+              width={416}
+              height={200}
+              loading="lazy"
+              decoding="async"
+              className="ib-hero-brain-img"
+            />
+          </div>
 
-          <TextField
-            label="Registration Number"
-            name="registration_number"
-            value={form.registration_number}
-            onChange={handleFieldChange('registration_number')}
-            placeholder="e.g. 2025/INF-001"
-            hint="4–30 characters: letters, numbers, / or -"
-            autoCapitalize="characters"
-            maxLength={30}
-            error={fieldErrors.registration_number}
-            disabled={isSubmitting}
-            required
-          />
+          <ul className="ib-hero-highlights">
+            <li>Project Demos</li>
+            <li>Workshops</li>
+            <li>Tech Talks</li>
+            <li>Email Confirmation</li>
+          </ul>
+        </section>
 
-          <SelectField
-            label="Specialty"
-            name="specialty"
-            value={form.specialty}
-            onChange={handleFieldChange('specialty')}
-            options={SPECIALTY_OPTIONS}
-            placeholder="Choose your specialty"
-            error={fieldErrors.specialty}
-            disabled={isSubmitting}
-            required
-          />
+        <Card
+          title="Mark Your Presence"
+          headingAs="h2"
+          subtitle="Verify your participation at today's event"
+          badge="OPEN DAY REGISTRATION"
+          className="ib-form-card"
+        >
+          <form className="ib-form" onSubmit={handleSubmit} noValidate>
+            <div className="ib-live-region" aria-live="polite">
+              {statusBanner && (
+                <Alert variant={statusBanner.variant} title={statusBanner.title}>
+                  {statusBanner.message}
+                </Alert>
+              )}
+            </div>
 
-          <ChoiceGroup
-            legend="Academic Level"
-            name="level"
-            value={form.level}
-            onChange={handleFieldChange('level')}
-            options={LEVEL_OPTIONS}
-            error={fieldErrors.level}
-            disabled={isSubmitting}
-            required
-          />
+            <TextField
+              label="Full Name"
+              name="full_name"
+              value={form.full_name}
+              onChange={handleFieldChange('full_name')}
+              placeholder="e.g. Amine Benali"
+              icon={<UserIcon size={17} />}
+              autoComplete="name"
+              maxLength={120}
+              error={fieldErrors.full_name}
+              disabled={isSubmitting}
+              required
+            />
 
-          <TextField
-            label="Email Address"
-            name="email"
-            type="email"
-            value={form.email}
-            onChange={handleFieldChange('email')}
-            placeholder="student@example.com"
-            autoComplete="email"
-            maxLength={254}
-            error={fieldErrors.email}
-            disabled={isSubmitting}
-            required
-          />
+            <TextField
+              label="Registration Number"
+              name="registration_number"
+              value={form.registration_number}
+              onChange={handleFieldChange('registration_number')}
+              placeholder="e.g. 2025/INF-001"
+              hint="4–30 characters: letters, numbers, / or -"
+              icon={<HashIcon size={17} />}
+              autoCapitalize="characters"
+              maxLength={30}
+              error={fieldErrors.registration_number}
+              disabled={isSubmitting}
+              required
+            />
 
-          <SubmitButton
-            loading={isSubmitting}
-            loadingText="Marking Presence..."
-            fullWidth
-          >
-            Mark My Presence
-          </SubmitButton>
-        </form>
-      </Card>
+            <SelectField
+              label="Specialty"
+              name="specialty"
+              value={form.specialty}
+              onChange={handleFieldChange('specialty')}
+              options={SPECIALTY_OPTIONS}
+              placeholder="Choose your specialty"
+              icon={<GraduationIcon size={17} />}
+              error={fieldErrors.specialty}
+              disabled={isSubmitting}
+              required
+            />
+
+            <ChoiceGroup
+              legend="Academic Level"
+              name="level"
+              value={form.level}
+              onChange={handleFieldChange('level')}
+              options={LEVEL_OPTIONS}
+              error={fieldErrors.level}
+              disabled={isSubmitting}
+              required
+            />
+
+            <TextField
+              label="Email Address"
+              name="email"
+              type="email"
+              value={form.email}
+              onChange={handleFieldChange('email')}
+              placeholder="student@example.com"
+              icon={<MailIcon size={17} />}
+              autoComplete="email"
+              maxLength={254}
+              error={fieldErrors.email}
+              disabled={isSubmitting}
+              required
+            />
+
+            <SubmitButton
+              loading={isSubmitting}
+              loadingText="Marking Presence..."
+              trailingIcon={<ArrowRightIcon size={17} />}
+              fullWidth
+            >
+              Mark my presence
+            </SubmitButton>
+
+            <p className="ib-form-footnote">
+              By marking your presence, you verify attendance. A confirmation email will be
+              sent to your address.
+            </p>
+          </form>
+        </Card>
+      </div>
     </PageShell>
   )
 }

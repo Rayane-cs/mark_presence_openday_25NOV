@@ -116,7 +116,7 @@ describe('AttendanceForm submission states', () => {
       }),
     })
 
-    expect(await screen.findByRole('heading', { name: 'Attendance Confirmed' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: "You're marked present!" })).toBeInTheDocument()
     expect(screen.getByText(/A confirmation email has been sent to amine@example.com/i)).toBeInTheDocument()
     expect(screen.getByText(/2025\/INF-007/)).toBeInTheDocument()
     expect(screen.getByText(/10:00 \(Algiers\)/)).toBeInTheDocument()
@@ -205,7 +205,7 @@ describe('AttendanceForm submission states', () => {
     fireEvent.click(screen.getByRole('button', { name: /Mark My Presence/i }))
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Attendance Confirmed' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: "You're marked present!" })).toBeInTheDocument()
     })
     expect(screen.getByText(/Your attendance is registered! However, we could not send/i)).toBeInTheDocument()
     expect(screen.getByText('Sara Khelifi')).toBeInTheDocument()

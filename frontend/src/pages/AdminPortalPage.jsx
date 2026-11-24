@@ -40,19 +40,21 @@ export function AdminPortalPage() {
 
   if (authState === 'checking') {
     return (
-      <PageShell narrow>
-        <Card title="Admin Portal" subtitle="Verifying session...">
-          <div className="ib-center-loader">
-            <Loader size="md" label="Checking session..." />
-          </div>
-        </Card>
+      <PageShell variant="auth">
+        <div className="ib-auth-wrap">
+          <Card surface="dark" title="Admin Portal" subtitle="Verifying session...">
+            <div className="ib-center-loader">
+              <Loader size="md" label="Checking session..." />
+            </div>
+          </Card>
+        </div>
       </PageShell>
     )
   }
 
   if (authState === 'unauthenticated') {
     return (
-      <PageShell narrow>
+      <PageShell variant="auth">
         <AdminLoginForm
           initialNotice={loginNotice}
           onLoginSuccess={() => {
@@ -65,7 +67,7 @@ export function AdminPortalPage() {
   }
 
   return (
-    <PageShell>
+    <PageShell variant="wide" headerSubtitle="Organizer Command Center">
       <AdminDashboard
         onUnauthorized={() => {
           setLoginNotice('Your session expired. Please sign in again.')
