@@ -14,7 +14,7 @@ from sqlalchemy.dialects.mysql import BIGINT, INTEGER
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
-from app.time_utils import to_utc_iso, utc_now
+from app.time_utils import to_utc_iso
 
 UNSIGNED_BIGINT = BIGINT(unsigned=True).with_variant(Integer, "sqlite")
 UNSIGNED_INT = INTEGER(unsigned=True).with_variant(Integer, "sqlite")
@@ -48,23 +48,30 @@ class Attendance(Base):
         String(10), nullable=False, default="pending", server_default=text("'pending'")
     )
     email_sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
 
     email_logs: Mapped[list["EmailLog"]] = relationship(
         back_populates="attendance", cascade="all, delete-orphan"
     )
 
-    def to_dict(self) -> dict:
+    def to_public_dict(self) -> dict:
         return {
-            "id": self.id,
             "full_name": self.full_name,
             "registration_number": self.registration_number,
             "specialty": self.specialty,
             "level": self.level,
             "email": self.email,
-            "email_status": self.email_status,
-            "email_sent_at": to_utc_iso(self.email_sent_at),
             "created_at": to_utc_iso(self.created_at),
+            "email_status": self.email_status,
+        }
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            **self.to_public_dict(),
+            "email_sent_at": to_utc_iso(self.email_sent_at),
         }
 
 
@@ -85,7 +92,9 @@ class EmailLog(Base):
     status: Mapped[str] = mapped_column(String(10), nullable=False)
     provider_message_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
 
     attendance: Mapped["Attendance"] = relationship(back_populates="email_logs")
 
@@ -95,7 +104,9 @@ class LoginAttempt(Base):
 
     id: Mapped[int] = mapped_column(UNSIGNED_BIGINT, primary_key=True, autoincrement=True)
     ip_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    attempted_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+    attempted_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
     success: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("0")
     )
