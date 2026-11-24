@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /private-rk25
+Disallow: /private-rk25/
+Disallow: /api/admin
+Disallow: /api/admin/
