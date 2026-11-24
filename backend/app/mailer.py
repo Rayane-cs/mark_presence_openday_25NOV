@@ -381,8 +381,9 @@ def retry_failed_emails(
     limit: int,
     db: Session,
     config: Mapping[str, Any] | None = None,
+    include_pending: bool = True,
 ) -> dict[str, int]:
-    """Recover stuck 'sending' rows and retry up to `limit` failed confirmation emails."""
+    """Recover stuck 'sending' rows and retry up to `limit` failed/pending emails."""
     cfg = _resolve_config(config)
     recovered = recover_stuck_sending_emails(db)
 
@@ -396,10 +397,11 @@ def retry_failed_emails(
         }
 
     safe_limit = max(1, int(limit))
+    statuses = ("failed", "pending") if include_pending else ("failed",)
     failed_ids = db.scalars(
         select(Attendance.id)
         .where(
-            Attendance.email_status == "failed",
+            Attendance.email_status.in_(statuses),
             Attendance.email_sent_at.is_(None),
         )
         .order_by(Attendance.created_at.asc())

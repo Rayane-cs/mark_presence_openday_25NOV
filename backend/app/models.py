@@ -98,6 +98,16 @@ class EmailLog(Base):
 
     attendance: Mapped["Attendance"] = relationship(back_populates="email_logs")
 
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "attempt_no": self.attempt_no,
+            "status": self.status,
+            "provider_message_id": self.provider_message_id,
+            "error_message": self.error_message,
+            "created_at": to_utc_iso(self.created_at),
+        }
+
 
 class LoginAttempt(Base):
     __tablename__ = "login_attempts"

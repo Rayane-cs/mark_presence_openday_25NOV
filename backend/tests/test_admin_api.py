@@ -1,0 +1,355 @@
+import csv
+from datetime import datetime, timedelta
+import io
+import json
+import smtplib
+
+import bcrypt
+
+from app import create_app
+from app.db import Base, get_engine_and_session
+from app.models import Attendance, EmailLog
+
+
+ADMIN_PW = "AdminSecretPass!2026"
+
+
+def _make_admin_app(tmp_path, **extra_cfg):
+    db_path = tmp_path / "admin_api_test.db"
+    pw_hash = bcrypt.hashpw(ADMIN_PW.encode("utf-8"), bcrypt.gensalt(rounds=4)).decode("utf-8")
+    cfg = {
+        "TESTING": True,
+        "DATABASE_URL": f"sqlite:///{db_path}",
+        "SECRET_KEY": "super-secret-signing-key-value",
+        "ADMIN_PASSWORD_HASH": pw_hash,
+        "FRONTEND_ORIGIN": "https://openday.example.com",
+        "FLASK_ENV": "production",
+        "AUTH_FAILURE_DELAY": 0,
+        "GMAIL_USER": "club@gmail.com",
+        "GMAIL_APP_PASSWORD": "gmail-secret-app-password",
+        "MAIL_FROM": "InfoBrains <club@gmail.com>",
+    }
+    cfg.update(extra_cfg)
+    app = create_app(cfg)
+    engine, session_factory = get_engine_and_session(app.config)
+    Base.metadata.create_all(engine)
+    return app, session_factory
+
+
+def _login_client(app):
+    client = app.test_client()
+    res = client.post(
+        "/api/admin/login",
+        json={"password": ADMIN_PW},
+        headers={
+            "X-Requested-With": "XMLHttpRequest",
+            "Origin": "https://openday.example.com",
+        },
+        environ_base={"REMOTE_ADDR": "198.51.100.42"},
+    )
+    assert res.status_code == 200
+    return client
+
+
+def _seed_sample_data(session_factory):
+    base_time = datetime(2026, 11, 25, 9, 0, 0)
+    with session_factory() as session:
+        rows = [
+            Attendance(
+                full_name="Amine Benali",
+                registration_number="2025/INF-001",
+                specialty="INFORMATIQUE",
+                level="L3",
+                email="amine@example.com",
+                email_status="sent",
+                email_sent_at=base_time + timedelta(seconds=5),
+                created_at=base_time,
+            ),
+            Attendance(
+                full_name="Sara Khelifi",
+                registration_number="2025/MATH-002",
+                specialty="MATH",
+                level="M1",
+                email="sara@example.com",
+                email_status="failed",
+                created_at=base_time + timedelta(minutes=10),
+            ),
+            Attendance(
+                full_name="100% Real_Name",
+                registration_number="2025/PHYS-003",
+                specialty="PHYS",
+                level="L2",
+                email="phys@example.com",
+                email_status="pending",
+                created_at=base_time + timedelta(minutes=20),
+            ),
+            Attendance(
+                full_name="=CMD|'/C calc'!A0",
+                registration_number="2025/INF-004",
+                specialty="INFORMATIQUE",
+                level="L3",
+                email="csv@example.com",
+                email_status="sent",
+                email_sent_at=base_time + timedelta(minutes=31),
+                created_at=base_time + timedelta(minutes=30),
+            ),
+        ]
+        session.add_all(rows)
+        session.flush()
+        session.add_all(
+            [
+                EmailLog(
+                    attendance_id=rows[0].id,
+                    attempt_no=1,
+                    status="sent",
+                    provider_message_id="<msg-1@gmail.com>",
+                ),
+                EmailLog(
+                    attendance_id=rows[1].id,
+                    attempt_no=1,
+                    status="failed",
+                    error_message="SMTP timeout",
+                ),
+            ]
+        )
+        session.commit()
+        return [r.id for r in rows]
+
+
+def test_all_admin_endpoints_require_session_401(tmp_path):
+    app, session_factory = _make_admin_app(tmp_path)
+    _seed_sample_data(session_factory)
+    client = app.test_client()
+
+    for method, path in (
+        ("GET", "/api/admin/attendances"),
+        ("GET", "/api/admin/stats"),
+        ("GET", "/api/admin/attendances/1"),
+        ("GET", "/api/admin/export.csv"),
+        ("POST", "/api/admin/emails/retry"),
+    ):
+        headers = (
+            {
+                "X-Requested-With": "XMLHttpRequest",
+                "Origin": "https://openday.example.com",
+            }
+            if method == "POST"
+            else {}
+        )
+        res = client.open(path, method=method, headers=headers)
+        assert res.status_code == 401
+        assert res.headers.get("X-Robots-Tag") == "noindex, nofollow"
+        assert res.headers.get("Cache-Control") == "no-store"
+
+
+def test_list_attendances_search_escape_filters_sort_pagination_and_since(tmp_path):
+    app, session_factory = _make_admin_app(tmp_path)
+    _seed_sample_data(session_factory)
+    client = _login_client(app)
+
+    # Default sort is newest first.
+    res = client.get("/api/admin/attendances?page=1&page_size=2")
+    assert res.status_code == 200
+    body = res.get_json()
+    assert body["total"] == 4
+    assert body["page"] == 1
+    assert body["page_size"] == 2
+    assert len(body["items"]) == 2
+    assert [i["registration_number"] for i in body["items"]] == [
+        "2025/INF-004",
+        "2025/PHYS-003",
+    ]
+    assert body["latest_created_at"] == "2026-11-25T09:30:00Z"
+
+    # Page 2 + asc sort
+    asc_p2 = client.get("/api/admin/attendances?sort=asc&page=2&page_size=2")
+    assert [i["registration_number"] for i in asc_p2.get_json()["items"]] == [
+        "2025/PHYS-003",
+        "2025/INF-004",
+    ]
+
+    # page_size capped at 100
+    capped = client.get("/api/admin/attendances?page_size=500")
+    assert capped.get_json()["page_size"] == 100
+
+    # UI specialty alias + level filter
+    filtered = client.get("/api/admin/attendances?specialty=cs&level=l3")
+    assert filtered.get_json()["total"] == 2
+
+    # LIKE wildcard escaping: '%' and '_' match literal characters only, not all rows.
+    pct_search = client.get("/api/admin/attendances?q=%25")
+    assert [i["registration_number"] for i in pct_search.get_json()["items"]] == [
+        "2025/PHYS-003"
+    ]
+    underscore_search = client.get("/api/admin/attendances?q=_")
+    assert [i["registration_number"] for i in underscore_search.get_json()["items"]] == [
+        "2025/PHYS-003"
+    ]
+
+    # Search by registration number
+    reg_search = client.get("/api/admin/attendances?q=math-002")
+    assert [i["full_name"] for i in reg_search.get_json()["items"]] == ["Sara Khelifi"]
+
+    # Incremental polling via `since`
+    since_res = client.get("/api/admin/attendances?since=2026-11-25T09:15:00Z&sort=asc")
+    assert since_res.get_json()["total"] == 2
+    assert [i["registration_number"] for i in since_res.get_json()["items"]] == [
+        "2025/PHYS-003",
+        "2025/INF-004",
+    ]
+
+    # Invalid query parameters return 422
+    assert client.get("/api/admin/attendances?specialty=BAD").status_code == 422
+    assert client.get("/api/admin/attendances?since=not-a-date").status_code == 422
+    assert client.get("/api/admin/attendances?page=0").status_code == 422
+
+
+def test_stats_and_detail_endpoints_and_no_sensitive_leaks(tmp_path):
+    app, session_factory = _make_admin_app(tmp_path)
+    ids = _seed_sample_data(session_factory)
+    client = _login_client(app)
+
+    stats = client.get("/api/admin/stats")
+    assert stats.status_code == 200
+    s = stats.get_json()
+    assert s["total"] == 4
+    assert s["by_specialty"] == {"INFORMATIQUE": 2, "MATH": 1, "PHYS": 1, "CHIM": 0}
+    assert s["by_level"] == {"L1": 0, "L2": 1, "L3": 2, "M1": 1, "M2": 0}
+    assert s["matrix"]["INFORMATIQUE"]["L3"] == 2
+    assert s["matrix"]["MATH"]["M1"] == 1
+    assert s["matrix"]["PHYS"]["L2"] == 1
+    assert s["by_email_status"] == {"pending": 1, "sending": 0, "sent": 2, "failed": 1}
+    assert s["latest_created_at"] == "2026-11-25T09:30:00Z"
+
+    detail = client.get(f"/api/admin/attendances/{ids[1]}")
+    assert detail.status_code == 200
+    d = detail.get_json()
+    assert d["attendance"]["registration_number"] == "2025/MATH-002"
+    assert len(d["email_logs"]) == 1
+    assert d["email_logs"][0]["status"] == "failed"
+    assert d["email_logs"][0]["error_message"] == "SMTP timeout"
+
+    assert client.get("/api/admin/attendances/999999").status_code == 404
+
+    # Verify zero secret/password/IP leakage across responses.
+    combined_dump = json.dumps([s, d, client.get("/api/admin/attendances").get_json()])
+    for secret in (
+        ADMIN_PW,
+        app.config["ADMIN_PASSWORD_HASH"],
+        app.config["SECRET_KEY"],
+        app.config["GMAIL_APP_PASSWORD"],
+        "198.51.100.42",
+        "ip_hash",
+    ):
+        assert secret not in combined_dump
+
+
+def test_csv_export_bom_injection_protection_filters_and_timezones(tmp_path):
+    app, session_factory = _make_admin_app(tmp_path)
+    _seed_sample_data(session_factory)
+    # Add extra rows covering +, -, @, tab formula triggers.
+    with session_factory() as session:
+        session.add_all(
+            [
+                Attendance(
+                    full_name="+1+1",
+                    registration_number="2025/CHIM-005",
+                    specialty="CHIM",
+                    level="M2",
+                    email="plus@example.com",
+                    created_at=datetime(2026, 11, 25, 10, 0, 0),
+                ),
+                Attendance(
+                    full_name="@SUM(A1:A2)",
+                    registration_number="2025/CHIM-006",
+                    specialty="CHIM",
+                    level="M2",
+                    email="at@example.com",
+                    created_at=datetime(2026, 11, 25, 10, 5, 0),
+                ),
+            ]
+        )
+        session.commit()
+
+    client = _login_client(app)
+    res = client.get("/api/admin/export.csv?sort=asc")
+    assert res.status_code == 200
+    assert res.headers.get("Cache-Control") == "no-store"
+    assert res.headers.get("X-Robots-Tag") == "noindex, nofollow"
+    assert "attachment" in res.headers.get("Content-Disposition", "")
+    assert res.data.startswith(b"\xef\xbb\xbf")
+
+    decoded = res.data.decode("utf-8-sig")
+    rows = list(csv.reader(io.StringIO(decoded)))
+    header = rows[0]
+    assert "created_at_utc" in header
+    assert "created_at_algiers" in header
+
+    # Row 1: 09:00:00Z -> 10:00:00 Africa/Algiers (UTC+1)
+    assert rows[1][1] == "Amine Benali"
+    assert rows[1][8] == "2026-11-25T09:00:00Z"
+    assert rows[1][9] == "2026-11-25 10:00:00"
+
+    # CSV injection neutralization
+    exported_names = {r[2]: r[1] for r in rows[1:]}
+    assert exported_names["2025/INF-004"] == "'=CMD|'/C calc'!A0"
+    assert exported_names["2025/CHIM-005"] == "'+1+1"
+    assert exported_names["2025/CHIM-006"] == "'@SUM(A1:A2)"
+
+    # Export honors filters
+    filtered_csv = client.get("/api/admin/export.csv?specialty=CHIM")
+    filtered_rows = list(csv.reader(io.StringIO(filtered_csv.data.decode("utf-8-sig"))))
+    assert len(filtered_rows) == 3  # header + 2 CHIM rows
+
+
+def test_admin_retry_emails_csrf_and_retries_failed_and_pending(tmp_path, monkeypatch):
+    app, session_factory = _make_admin_app(tmp_path)
+    _seed_sample_data(session_factory)
+    client = _login_client(app)
+
+    # CSRF blocks missing X-Requested-With
+    no_csrf = client.post(
+        "/api/admin/emails/retry",
+        headers={"Origin": "https://openday.example.com"},
+    )
+    assert no_csrf.status_code == 403
+
+    sent_targets = []
+
+    class FakeSMTP:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def login(self, user, password):
+            pass
+
+        def send_message(self, msg):
+            sent_targets.append(msg["To"])
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSMTP)
+
+    retry_res = client.post(
+        "/api/admin/emails/retry",
+        json={"limit": 10},
+        headers={
+            "X-Requested-With": "XMLHttpRequest",
+            "Origin": "https://openday.example.com",
+        },
+    )
+    assert retry_res.status_code == 200
+    body = retry_res.get_json()
+    assert body == {
+        "recovered": 0,
+        "attempted": 2,
+        "sent": 2,
+        "failed": 0,
+        "skipped": 0,
+        "configured": True,
+    }
+    assert len(sent_targets) == 2
