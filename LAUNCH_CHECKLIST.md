@@ -65,7 +65,7 @@ curl https://YOUR_BACKEND.vercel.app/api/health
 
 | Variable | Description |
 |----------|-------------|
-| `VITE_API_BASE_URL` | Backend Vercel URL, e.g. `https://your-backend.vercel.app` |
+| `VITE_API_BASE_URL` | **Must be `/api`** — never the backend URL. The `vercel.json` proxy forwards `/api/:path*` to the backend. Setting this to `https://…vercel.app` breaks CSP and cookies. |
 | `VITE_ADMIN_PATH` | Admin route segment, e.g. `private-rk25` |
 | `VITE_EVENT_NAME` | Display name for the event |
 | `VITE_EVENT_DATE` | Display date for the event |
