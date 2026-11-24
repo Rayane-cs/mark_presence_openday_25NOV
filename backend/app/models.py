@@ -1,0 +1,101 @@
+from datetime import datetime
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    text,
+)
+from sqlalchemy.dialects.mysql import BIGINT, INTEGER
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base
+from app.time_utils import to_utc_iso, utc_now
+
+UNSIGNED_BIGINT = BIGINT(unsigned=True).with_variant(Integer, "sqlite")
+UNSIGNED_INT = INTEGER(unsigned=True).with_variant(Integer, "sqlite")
+
+
+class Attendance(Base):
+    __tablename__ = "attendances"
+    __table_args__ = (
+        UniqueConstraint("registration_number", name="uq_registration"),
+        CheckConstraint(
+            "specialty IN ('INFORMATIQUE', 'MATH', 'PHYS', 'CHIM')",
+            name="chk_attendances_specialty",
+        ),
+        CheckConstraint(
+            "level IN ('L1', 'L2', 'L3', 'M1', 'M2')",
+            name="chk_attendances_level",
+        ),
+        CheckConstraint(
+            "email_status IN ('pending', 'sent', 'failed')",
+            name="chk_attendances_email_status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(UNSIGNED_BIGINT, primary_key=True, autoincrement=True)
+    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    registration_number: Mapped[str] = mapped_column(String(30), nullable=False)
+    specialty: Mapped[str] = mapped_column(String(20), nullable=False)
+    level: Mapped[str] = mapped_column(String(2), nullable=False)
+    email: Mapped[str] = mapped_column(String(254), nullable=False)
+    email_status: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="pending", server_default=text("'pending'")
+    )
+    email_sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+
+    email_logs: Mapped[list["EmailLog"]] = relationship(
+        back_populates="attendance", cascade="all, delete-orphan"
+    )
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "full_name": self.full_name,
+            "registration_number": self.registration_number,
+            "specialty": self.specialty,
+            "level": self.level,
+            "email": self.email,
+            "email_status": self.email_status,
+            "email_sent_at": to_utc_iso(self.email_sent_at),
+            "created_at": to_utc_iso(self.created_at),
+        }
+
+
+class EmailLog(Base):
+    __tablename__ = "email_logs"
+    __table_args__ = (
+        CheckConstraint("attempt_no >= 1", name="chk_email_logs_attempt_no"),
+        CheckConstraint("status IN ('sent', 'failed')", name="chk_email_logs_status"),
+    )
+
+    id: Mapped[int] = mapped_column(UNSIGNED_BIGINT, primary_key=True, autoincrement=True)
+    attendance_id: Mapped[int] = mapped_column(
+        UNSIGNED_BIGINT, ForeignKey("attendances.id", ondelete="CASCADE"), nullable=False
+    )
+    attempt_no: Mapped[int] = mapped_column(
+        UNSIGNED_INT, nullable=False, default=1, server_default=text("1")
+    )
+    status: Mapped[str] = mapped_column(String(10), nullable=False)
+    provider_message_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+
+    attendance: Mapped["Attendance"] = relationship(back_populates="email_logs")
+
+
+class LoginAttempt(Base):
+    __tablename__ = "login_attempts"
+
+    id: Mapped[int] = mapped_column(UNSIGNED_BIGINT, primary_key=True, autoincrement=True)
+    ip_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    attempted_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+    success: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("0")
+    )
