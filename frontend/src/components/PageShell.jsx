@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import circuitPatternUrl from '../assets/circuit-pattern.svg'
-import logoUrl from '../assets/infobrains-logo.svg'
+import logoUrl from '../assets/logo-icon.png'
 import { EVENT_INFO } from '../lib/validation.js'
 import { CalendarIcon } from './Icons.jsx'
 
