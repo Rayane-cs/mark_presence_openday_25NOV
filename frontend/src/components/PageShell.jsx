@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { EVENT_INFO } from '../lib/validation.js'
 
 export function PageShell({ narrow = false, children }) {
   return (
@@ -11,6 +12,11 @@ export function PageShell({ narrow = false, children }) {
             </span>
             <span>InfoBrains Open Day</span>
           </Link>
+          <p className="ib-event-meta">
+            <span>{EVENT_INFO.name}</span>
+            <span aria-hidden="true">&middot;</span>
+            <time>{EVENT_INFO.date}</time>
+          </p>
         </div>
       </header>
 
@@ -20,7 +26,7 @@ export function PageShell({ narrow = false, children }) {
 
       <footer className="ib-footer">
         <div className="ib-footer-inner">
-          InfoBrains Scientific Club &middot; University Open Day Attendance
+          InfoBrains Scientific Club &middot; {EVENT_INFO.name} ({EVENT_INFO.date})
         </div>
       </footer>
     </div>
