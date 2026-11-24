@@ -135,13 +135,23 @@ describe('Routing and noindex meta injection', () => {
     expect(links.some((href) => href && href.includes('private-rk25'))).toBe(false)
   })
 
-  it('injects <meta name="robots" content="noindex, nofollow"> on admin and login routes', () => {
+  it('injects <meta name="robots" content="noindex, nofollow"> on admin and login routes', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        headers: { get: () => 'application/json' },
+        json: async () => ({ code: 'unauthorized', error: 'Authentication required.' }),
+      }),
+    )
+
     const { unmount } = render(
       <MemoryRouter initialEntries={['/private-rk25/login']}>
         <AppRoutes />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('heading', { name: 'Admin Sign In' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Admin Sign In' })).toBeInTheDocument()
     const loginMeta = document.head.querySelector('meta[name="robots"]')
     expect(loginMeta).not.toBeNull()
     expect(loginMeta.getAttribute('content')).toBe('noindex, nofollow')
@@ -149,12 +159,43 @@ describe('Routing and noindex meta injection', () => {
 
     expect(document.head.querySelector('meta[name="robots"]')).toBeNull()
 
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) => {
+        if (String(url).includes('/admin/me')) {
+          return Promise.resolve({
+            ok: true,
+            headers: { get: () => 'application/json' },
+            json: async () => ({ authenticated: true }),
+          })
+        }
+        if (String(url).includes('/admin/stats')) {
+          return Promise.resolve({
+            ok: true,
+            headers: { get: () => 'application/json' },
+            json: async () => ({
+              total: 0,
+              by_specialty: {},
+              by_level: {},
+              matrix: {},
+              by_email_status: {},
+            }),
+          })
+        }
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ items: [], total: 0 }),
+        })
+      }),
+    )
+
     render(
       <MemoryRouter initialEntries={['/private-rk25']}>
         <AppRoutes />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('heading', { name: 'Admin Dashboard' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Admin Dashboard' })).toBeInTheDocument()
     const dashMeta = document.head.querySelector('meta[name="robots"]')
     expect(dashMeta).not.toBeNull()
     expect(dashMeta.getAttribute('content')).toBe('noindex, nofollow')

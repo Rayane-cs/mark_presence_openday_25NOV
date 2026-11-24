@@ -1,0 +1,567 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AdminCharts } from './AdminCharts.jsx'
+import { AttendanceDetailModal } from './AttendanceDetailModal.jsx'
+import {
+  Alert,
+  Card,
+  EmptyState,
+  Loader,
+  SelectField,
+  SubmitButton,
+  TextField,
+} from './index.js'
+import { ApiError, api, downloadFile } from '../lib/api.js'
+import { formatAlgiersDateTime } from '../lib/time.js'
+import { LEVEL_OPTIONS, SPECIALTY_LABELS, SPECIALTY_OPTIONS } from '../lib/validation.js'
+
+const POLL_INTERVAL_MS = 7000
+const NEW_HIGHLIGHT_MS = 6000
+const SEARCH_DEBOUNCE_MS = 300
+
+const SORT_OPTIONS = [
+  { value: 'desc', label: 'Newest first' },
+  { value: 'asc', label: 'Oldest first' },
+]
+
+export function AdminDashboard({ onUnauthorized, onLogout }) {
+  const [searchInput, setSearchInput] = useState('')
+  const [debouncedQ, setDebouncedQ] = useState('')
+  const [specialty, setSpecialty] = useState('')
+  const [level, setLevel] = useState('')
+  const [sort, setSort] = useState('desc')
+  const [page, setPage] = useState(1)
+  const pageSize = 25
+
+  const [stats, setStats] = useState(null)
+  const [items, setItems] = useState([])
+  const [total, setTotal] = useState(0)
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(null)
+
+  const [initialLoading, setInitialLoading] = useState(true)
+  const [isFetching, setIsFetching] = useState(false)
+  const [errorMsg, setErrorMsg] = useState(null)
+  const [actionNotice, setActionNotice] = useState(null)
+  const [highlightedIds, setHighlightedIds] = useState(() => new Set())
+
+  const [detailOpen, setDetailOpen] = useState(false)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState(null)
+  const [detailData, setDetailData] = useState(null)
+
+  const [isExporting, setIsExporting] = useState(false)
+  const [isRetrying, setIsRetrying] = useState(false)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
+
+  const knownIdsRef = useRef(null)
+  const lastQueryKeyRef = useRef('')
+  const requestSeqRef = useRef(0)
+  const highlightTimersRef = useRef([])
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      highlightTimersRef.current.forEach((id) => clearTimeout(id))
+      highlightTimersRef.current = []
+    }
+  }, [])
+
+  // Debounce search query and reset to page 1.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const trimmed = searchInput.trim()
+      setDebouncedQ((prev) => {
+        if (prev !== trimmed) {
+          setPage(1)
+        }
+        return trimmed
+      })
+    }, SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [searchInput])
+
+  const queryKey = `${debouncedQ}|${specialty}|${level}|${sort}|${page}|${pageSize}`
+
+  const buildQueryString = useCallback(
+    (includePagination) => {
+      const params = new URLSearchParams()
+      if (debouncedQ) params.set('q', debouncedQ)
+      if (specialty) params.set('specialty', specialty)
+      if (level) params.set('level', level)
+      params.set('sort', sort)
+      if (includePagination) {
+        params.set('page', String(page))
+        params.set('page_size', String(pageSize))
+      }
+      return params.toString()
+    },
+    [debouncedQ, specialty, level, sort, page, pageSize],
+  )
+
+  const markNewRows = useCallback((incomingItems, currentKey) => {
+    const incomingIds = new Set(incomingItems.map((r) => r.id))
+    if (lastQueryKeyRef.current !== currentKey || knownIdsRef.current === null) {
+      knownIdsRef.current = incomingIds
+      lastQueryKeyRef.current = currentKey
+      setHighlightedIds(new Set())
+      return
+    }
+
+    const newlyArrived = incomingItems
+      .map((r) => r.id)
+      .filter((id) => !knownIdsRef.current.has(id))
+
+    knownIdsRef.current = incomingIds
+
+    if (newlyArrived.length > 0) {
+      setHighlightedIds((prev) => {
+        const next = new Set(prev)
+        newlyArrived.forEach((id) => next.add(id))
+        return next
+      })
+      const timer = setTimeout(() => {
+        if (!mountedRef.current) return
+        setHighlightedIds((prev) => {
+          const next = new Set(prev)
+          newlyArrived.forEach((id) => next.delete(id))
+          return next
+        })
+      }, NEW_HIGHLIGHT_MS)
+      highlightTimersRef.current.push(timer)
+    }
+  }, [])
+
+  const fetchDashboard = useCallback(async () => {
+    const seq = ++requestSeqRef.current
+    const currentKey = queryKey
+    setIsFetching(true)
+
+    try {
+      const [statsRes, listRes] = await Promise.all([
+        api.get('/admin/stats'),
+        api.get(`/admin/attendances?${buildQueryString(true)}`),
+      ])
+      if (!mountedRef.current || seq !== requestSeqRef.current) return
+
+      const incomingItems = listRes?.items || []
+      setStats(statsRes)
+      setItems(incomingItems)
+      setTotal(listRes?.total ?? 0)
+      setLastUpdatedAt(new Date())
+      setErrorMsg(null)
+      setInitialLoading(false)
+      markNewRows(incomingItems, currentKey)
+    } catch (err) {
+      if (!mountedRef.current || seq !== requestSeqRef.current) return
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      setInitialLoading(false)
+      setErrorMsg(
+        err instanceof ApiError
+          ? err.message
+          : 'Failed to load dashboard data. Try refreshing.',
+      )
+    } finally {
+      if (mountedRef.current && seq === requestSeqRef.current) {
+        setIsFetching(false)
+      }
+    }
+  }, [queryKey, buildQueryString, markNewRows, onUnauthorized])
+
+  const fetchRef = useRef(fetchDashboard)
+  fetchRef.current = fetchDashboard
+
+  // Fetch immediately on filter/page change and run 7s polling paused when tab is hidden.
+  useEffect(() => {
+    let intervalId = null
+
+    const startPolling = () => {
+      if (intervalId !== null || document.hidden) return
+      intervalId = setInterval(() => {
+        if (!document.hidden) {
+          fetchRef.current()
+        }
+      }, POLL_INTERVAL_MS)
+    }
+
+    const stopPolling = () => {
+      if (intervalId !== null) {
+        clearInterval(intervalId)
+        intervalId = null
+      }
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopPolling()
+      } else {
+        fetchRef.current()
+        startPolling()
+      }
+    }
+
+    fetchDashboard()
+    startPolling()
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+
+    return () => {
+      stopPolling()
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [fetchDashboard])
+
+  async function handleOpenDetail(attendanceId) {
+    setDetailOpen(true)
+    setDetailLoading(true)
+    setDetailError(null)
+    setDetailData(null)
+
+    try {
+      const data = await api.get(`/admin/attendances/${attendanceId}`)
+      if (!mountedRef.current) return
+      setDetailData(data)
+    } catch (err) {
+      if (!mountedRef.current) return
+      if (err instanceof ApiError && err.status === 401) {
+        setDetailOpen(false)
+        onUnauthorized()
+        return
+      }
+      setDetailError(err instanceof ApiError ? err.message : 'Unable to load student details.')
+    } finally {
+      if (mountedRef.current) setDetailLoading(false)
+    }
+  }
+
+  async function handleExportCsv() {
+    setIsExporting(true)
+    setActionNotice(null)
+    try {
+      const blob = await downloadFile(`/admin/export.csv?${buildQueryString(false)}`)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = 'infobrains-attendances.csv'
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      setActionNotice({
+        variant: 'error',
+        message: err instanceof ApiError ? err.message : 'CSV export failed.',
+      })
+    } finally {
+      if (mountedRef.current) setIsExporting(false)
+    }
+  }
+
+  async function handleRetryEmails() {
+    setIsRetrying(true)
+    setActionNotice(null)
+    try {
+      const res = await api.post('/admin/emails/retry', { limit: 50 })
+      if (!mountedRef.current) return
+      if (res && res.configured === false) {
+        setActionNotice({
+          variant: 'warning',
+          message: 'Gmail SMTP is not configured on the backend yet.',
+        })
+      } else {
+        setActionNotice({
+          variant: 'success',
+          message: `Retry complete — Sent: ${res?.sent ?? 0}, Failed: ${res?.failed ?? 0}, Recovered: ${res?.recovered ?? 0}.`,
+        })
+      }
+      await fetchDashboard()
+    } catch (err) {
+      if (!mountedRef.current) return
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      setActionNotice({
+        variant: 'error',
+        message: err instanceof ApiError ? err.message : 'Unable to retry emails.',
+      })
+    } finally {
+      if (mountedRef.current) setIsRetrying(false)
+    }
+  }
+
+  async function handleLogout() {
+    setIsLoggingOut(true)
+    try {
+      await api.post('/admin/logout')
+    } catch {
+      // Clear client state even if session already expired.
+    } finally {
+      onLogout()
+    }
+  }
+
+  const emailCounts = stats?.by_email_status || {}
+  const pendingCount = (emailCounts.pending || 0) + (emailCounts.sending || 0)
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+
+  return (
+    <div className="ib-admin-stack">
+      <div className="ib-admin-topbar">
+        <div>
+          <h1 className="ib-admin-heading">Admin Dashboard</h1>
+          <p className="ib-hint">
+            {lastUpdatedAt
+              ? `Last updated: ${formatAlgiersDateTime(lastUpdatedAt, {
+                  includeSeconds: true,
+                  tzLabel: 'Africa/Algiers',
+                })}`
+              : 'Live attendance monitor (Africa/Algiers)'}
+          </p>
+        </div>
+
+        <div className="ib-admin-actions">
+          {isFetching && !initialLoading && (
+            <span className="ib-refresh-indicator">
+              <Loader size="sm" decorative />
+              <span>Updating...</span>
+            </span>
+          )}
+          <button
+            type="button"
+            className="ib-btn ib-btn--secondary ib-btn--sm"
+            onClick={fetchDashboard}
+            disabled={isFetching}
+          >
+            Refresh
+          </button>
+          <button
+            type="button"
+            className="ib-btn ib-btn--secondary ib-btn--sm"
+            onClick={handleExportCsv}
+            disabled={isExporting}
+          >
+            {isExporting ? 'Exporting...' : 'Export CSV'}
+          </button>
+          <SubmitButton
+            type="button"
+            variant="primary"
+            className="ib-btn--sm"
+            loading={isRetrying}
+            loadingText="Retrying..."
+            onClick={handleRetryEmails}
+          >
+            Retry failed emails
+          </SubmitButton>
+          <button
+            type="button"
+            className="ib-btn ib-btn--secondary ib-btn--sm"
+            onClick={handleLogout}
+            disabled={isLoggingOut}
+          >
+            Logout
+          </button>
+        </div>
+      </div>
+
+      <div className="ib-live-region" aria-live="polite">
+        {actionNotice && (
+          <Alert variant={actionNotice.variant}>{actionNotice.message}</Alert>
+        )}
+        {errorMsg && (
+          <Alert variant="error" title="Could not refresh attendance data">
+            {errorMsg}
+          </Alert>
+        )}
+      </div>
+
+      <section aria-label="Attendance summary" className="ib-stat-grid">
+        <div className="ib-stat-card">
+          <span className="ib-stat-label">Total Registrations</span>
+          <strong className="ib-stat-value ib-mono">{stats?.total ?? 0}</strong>
+        </div>
+        <div className="ib-stat-card ib-stat-card--success">
+          <span className="ib-stat-label">Emails Sent</span>
+          <strong className="ib-stat-value ib-mono">{emailCounts.sent ?? 0}</strong>
+        </div>
+        <div className="ib-stat-card ib-stat-card--warning">
+          <span className="ib-stat-label">Pending</span>
+          <strong className="ib-stat-value ib-mono">{pendingCount}</strong>
+        </div>
+        <div className="ib-stat-card ib-stat-card--error">
+          <span className="ib-stat-label">Failed</span>
+          <strong className="ib-stat-value ib-mono">{emailCounts.failed ?? 0}</strong>
+        </div>
+      </section>
+
+      {stats && <AdminCharts stats={stats} />}
+
+      <Card
+        title="Live Attendance Records"
+        headingAs="h2"
+        subtitle={`${total} matching registration${total === 1 ? '' : 's'} · Auto-refresh every 7s`}
+      >
+        <div className="ib-filter-bar">
+          <TextField
+            label="Search"
+            name="q"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Name or registration number..."
+          />
+          <SelectField
+            label="Specialty"
+            name="filter_specialty"
+            value={specialty}
+            onChange={(e) => {
+              setSpecialty(e.target.value)
+              setPage(1)
+            }}
+            options={SPECIALTY_OPTIONS}
+            placeholder="All specialties"
+          />
+          <SelectField
+            label="Level"
+            name="filter_level"
+            value={level}
+            onChange={(e) => {
+              setLevel(e.target.value)
+              setPage(1)
+            }}
+            options={LEVEL_OPTIONS}
+            placeholder="All levels"
+          />
+          <SelectField
+            label="Sort"
+            name="filter_sort"
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value)
+              setPage(1)
+            }}
+            options={SORT_OPTIONS}
+            placeholder=""
+          />
+        </div>
+
+        {initialLoading ? (
+          <div className="ib-center-loader">
+            <Loader size="md" label="Loading attendance records..." />
+          </div>
+        ) : items.length === 0 ? (
+          <EmptyState
+            title="No attendance records found"
+            description={
+              debouncedQ || specialty || level
+                ? 'Try clearing or adjusting your search and filters.'
+                : 'Submissions from the open day check-in form will appear here automatically.'
+            }
+          />
+        ) : (
+          <div className="ib-table-scroll">
+            <table className="ib-data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Student</th>
+                  <th scope="col">Registration #</th>
+                  <th scope="col">Specialty</th>
+                  <th scope="col">Level</th>
+                  <th scope="col">Email Status</th>
+                  <th scope="col">Submitted (Africa/Algiers)</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((row) => {
+                  const isNew = highlightedIds.has(row.id)
+                  return (
+                    <tr
+                      key={row.id}
+                      className={`ib-table-row ${isNew ? 'ib-table-row--new' : ''}`.trim()}
+                      onClick={() => handleOpenDetail(row.id)}
+                    >
+                      <td data-label="Student">
+                        <div>
+                          <div className="ib-cell-name">
+                            <span>{row.full_name}</span>
+                            {isNew && <span className="ib-badge-new">NEW</span>}
+                          </div>
+                          <div className="ib-hint">{row.email}</div>
+                        </div>
+                      </td>
+                      <td data-label="Registration #" className="ib-mono">
+                        {row.registration_number}
+                      </td>
+                      <td data-label="Specialty">
+                        {SPECIALTY_LABELS[row.specialty] || row.specialty}
+                      </td>
+                      <td data-label="Level">{row.level}</td>
+                      <td data-label="Email Status">
+                        <span className={`ib-status-pill ib-status-pill--${row.email_status}`}>
+                          {row.email_status}
+                        </span>
+                      </td>
+                      <td data-label="Submitted">
+                        {formatAlgiersDateTime(row.created_at, { tzLabel: 'Africa/Algiers' })}
+                      </td>
+                      <td data-label="Action">
+                        <button
+                          type="button"
+                          className="ib-btn ib-btn--secondary ib-btn--sm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleOpenDetail(row.id)
+                          }}
+                        >
+                          Details
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {totalPages > 1 && (
+          <nav className="ib-pagination" aria-label="Pagination">
+            <button
+              type="button"
+              className="ib-btn ib-btn--secondary ib-btn--sm"
+              disabled={page <= 1 || isFetching}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              Previous
+            </button>
+            <span className="ib-hint">
+              Page {page} of {totalPages} ({total} total)
+            </span>
+            <button
+              type="button"
+              className="ib-btn ib-btn--secondary ib-btn--sm"
+              disabled={page >= totalPages || isFetching}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next
+            </button>
+          </nav>
+        )}
+      </Card>
+
+      <AttendanceDetailModal
+        isOpen={detailOpen}
+        loading={detailLoading}
+        error={detailError}
+        detail={detailData}
+        onClose={() => setDetailOpen(false)}
+      />
+    </div>
+  )
+}
