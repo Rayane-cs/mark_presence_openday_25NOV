@@ -1,16 +1,11 @@
 from flask import current_app
 from sqlalchemy.orm import Session
 
-
-def is_email_configured(config: dict) -> bool:
-    return all(
-        (config.get(key) or "").strip()
-        for key in ("GMAIL_USER", "GMAIL_APP_PASSWORD", "MAIL_FROM")
-    )
+from app.mailer import is_email_configured, send_attendance_confirmation
 
 
 def trigger_confirmation_email(attendance, db: Session) -> None:
-    """Post-commit confirmation email hook (Gmail SMTP sending added in next task)."""
+    """Post-commit confirmation email hook via Gmail SMTP."""
     if not is_email_configured(current_app.config):
         current_app.logger.warning(
             "Gmail SMTP not configured (missing GMAIL_USER, GMAIL_APP_PASSWORD, or MAIL_FROM); "
@@ -18,4 +13,7 @@ def trigger_confirmation_email(attendance, db: Session) -> None:
             attendance.registration_number,
         )
         return None
+
+    send_attendance_confirmation(attendance.id, db, config=current_app.config)
+    db.refresh(attendance)
     return None
