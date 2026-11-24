@@ -26,8 +26,8 @@ def create_app(test_config=None):
             app,
             resources={r"/api/*": {"origins": origins}},
             supports_credentials=True,
-            methods=["GET", "POST", "OPTIONS"],
-            allow_headers=["Content-Type", "Authorization"],
+            methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Content-Type", "Authorization", "X-Requested-With"],
         )
 
     app.before_request(enforce_body_size_limit)

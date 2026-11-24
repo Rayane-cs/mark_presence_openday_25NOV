@@ -36,6 +36,6 @@ def load_config() -> dict:
         "EVENT_LOCATION": os.environ.get("EVENT_LOCATION", ""),
         "FRONTEND_ORIGINS": parse_origins(os.environ.get("FRONTEND_ORIGIN")),
         "FLASK_ENV": os.environ.get("FLASK_ENV", "production"),
-        "SESSION_HOURS": _parse_int(os.environ.get("SESSION_HOURS"), 12),
+        "SESSION_HOURS": _parse_int(os.environ.get("SESSION_HOURS"), 8),
         "MAX_CONTENT_LENGTH": _parse_int(os.environ.get("MAX_CONTENT_LENGTH"), 16 * 1024),
     }

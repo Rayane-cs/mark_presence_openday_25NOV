@@ -26,6 +26,8 @@ def apply_security_headers(response: Response) -> Response:
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
     response.headers["Cache-Control"] = "no-store"
+    if request.path.startswith("/api/admin"):
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response
 
 
