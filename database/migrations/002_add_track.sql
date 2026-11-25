@@ -21,7 +21,7 @@
 ALTER TABLE attendances
     ADD COLUMN track VARCHAR(3) NOT NULL DEFAULT 'LMD' AFTER specialty;
 
--- 2. Drop the old level-only CHECK constraint (substitute the name found in step 0 if different)
+-- 2. Drop the old level-only CHECK constraint (`chk_attendances_level` in production)
 ALTER TABLE attendances
     DROP CHECK chk_attendances_level;
 
@@ -32,7 +32,7 @@ ALTER TABLE attendances
 
 -- 4. Add CHECK constraint enforcing track-specific academic levels
 ALTER TABLE attendances
-    ADD CONSTRAINT chk_attendances_level
+    ADD CONSTRAINT chk_attendances_track_level
     CHECK (
         (track = 'LMD' AND level IN ('L1', 'L2', 'L3', 'M1', 'M2'))
         OR (track = 'ING' AND level IN ('Y1', 'Y2', 'Y3'))
@@ -40,7 +40,7 @@ ALTER TABLE attendances
 
 -- 5. Add CHECK constraint restricting 'ING' to 'INFORMATIQUE'
 ALTER TABLE attendances
-    ADD CONSTRAINT chk_attendances_track_specialty
+    ADD CONSTRAINT chk_attendances_ing_informatique
     CHECK (track = 'LMD' OR specialty = 'INFORMATIQUE');
 
 -- 6. Add secondary index on `track` for admin filtering and stats
@@ -65,8 +65,8 @@ CREATE INDEX idx_attendances_track ON attendances (track);
 --
 -- Then run these rollback statements one at a time:
 -- DROP INDEX idx_attendances_track ON attendances;
--- ALTER TABLE attendances DROP CHECK chk_attendances_track_specialty;
--- ALTER TABLE attendances DROP CHECK chk_attendances_level;
+-- ALTER TABLE attendances DROP CHECK chk_attendances_ing_informatique;
+-- ALTER TABLE attendances DROP CHECK chk_attendances_track_level;
 -- ALTER TABLE attendances DROP CHECK chk_attendances_track;
 -- ALTER TABLE attendances
 --     ADD CONSTRAINT chk_attendances_level

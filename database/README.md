@@ -76,7 +76,7 @@ If `attendances` already exists from before `track` was added:
      AND TABLE_NAME = 'attendances';
    ```
 2. Run each statement in [`migrations/002_add_track.sql`](./migrations/002_add_track.sql) **one at a time** in Railway's **Data / Query** tab (substituting the constraint name if it differs from `chk_attendances_level`).
-3. Verify with `SHOW CREATE TABLE attendances;` and `SHOW INDEX FROM attendances;` that `track`, `chk_attendances_track`, `chk_attendances_level`, `chk_attendances_track_specialty`, and `idx_attendances_track` are present.
+3. Verify with `SHOW CREATE TABLE attendances;` and `SHOW INDEX FROM attendances;` that `track`, `chk_attendances_track`, `chk_attendances_track_level`, `chk_attendances_ing_informatique`, and `idx_attendances_track` are present.
 
 ## Transaction Approach
 

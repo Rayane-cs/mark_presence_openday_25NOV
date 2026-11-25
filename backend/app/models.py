@@ -35,11 +35,11 @@ class Attendance(Base):
         CheckConstraint(
             "(track = 'LMD' AND level IN ('L1', 'L2', 'L3', 'M1', 'M2')) "
             "OR (track = 'ING' AND level IN ('Y1', 'Y2', 'Y3'))",
-            name="chk_attendances_level",
+            name="chk_attendances_track_level",
         ),
         CheckConstraint(
             "track = 'LMD' OR specialty = 'INFORMATIQUE'",
-            name="chk_attendances_track_specialty",
+            name="chk_attendances_ing_informatique",
         ),
         CheckConstraint(
             "email_status IN ('pending', 'sending', 'sent', 'failed')",
