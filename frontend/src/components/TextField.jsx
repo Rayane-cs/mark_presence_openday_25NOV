@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { AlertCircleIcon, CheckIcon } from './Icons.jsx'
 
 export function TextField({
   id,
@@ -10,6 +11,7 @@ export function TextField({
   placeholder,
   hint,
   error,
+  valid = false,
   icon = null,
   endAdornment = null,
   hideLabel = false,
@@ -23,10 +25,13 @@ export function TextField({
   const errorId = error ? `${inputId}-error` : undefined
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined
 
+  const showValidCheck = Boolean(valid && !error && !endAdornment)
+  const hasEndSlot = Boolean(endAdornment) || showValidCheck
+
   const inputClasses = [
     'ib-input',
     icon ? 'ib-input--with-icon' : '',
-    endAdornment ? 'ib-input--with-end' : '',
+    hasEndSlot ? 'ib-input--with-end' : '',
     error ? 'ib-input--error' : '',
   ]
     .filter(Boolean)
@@ -63,7 +68,15 @@ export function TextField({
           className={inputClasses}
           {...rest}
         />
-        {endAdornment && <div className="ib-input-end">{endAdornment}</div>}
+        {endAdornment ? (
+          <div className="ib-input-end ib-input-end--interactive">{endAdornment}</div>
+        ) : (
+          showValidCheck && (
+            <span className="ib-input-end ib-input-valid-icon" aria-hidden="true" data-testid={`${name || 'field'}-valid-icon`}>
+              <CheckIcon size={17} />
+            </span>
+          )
+        )}
       </div>
 
       {hint && (
@@ -73,7 +86,8 @@ export function TextField({
       )}
       {error && (
         <p id={errorId} className="ib-error-text" role="alert">
-          {error}
+          <AlertCircleIcon size={15} className="ib-error-icon" />
+          <span>{error}</span>
         </p>
       )}
     </div>
