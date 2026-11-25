@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS attendances (
     full_name VARCHAR(120) NOT NULL,
     registration_number VARCHAR(30) NOT NULL,
     specialty VARCHAR(20) NOT NULL,
+    track VARCHAR(3) NOT NULL DEFAULT 'LMD',
     level CHAR(2) NOT NULL,
     email VARCHAR(254) NOT NULL,
     -- Tracks latest email delivery outcome; initial insert commits as 'pending'
@@ -25,7 +26,12 @@ CREATE TABLE IF NOT EXISTS attendances (
 
     -- Enforce allowed academic tracks, levels, and delivery states at DB level
     CONSTRAINT chk_attendances_specialty CHECK (specialty IN ('INFORMATIQUE', 'MATH', 'PHYS', 'CHIM')),
-    CONSTRAINT chk_attendances_level CHECK (level IN ('L1', 'L2', 'L3', 'M1', 'M2')),
+    CONSTRAINT chk_attendances_track CHECK (track IN ('LMD', 'ING')),
+    CONSTRAINT chk_attendances_level CHECK (
+        (track = 'LMD' AND level IN ('L1', 'L2', 'L3', 'M1', 'M2'))
+        OR (track = 'ING' AND level IN ('Y1', 'Y2', 'Y3'))
+    ),
+    CONSTRAINT chk_attendances_track_specialty CHECK (track = 'LMD' OR specialty = 'INFORMATIQUE'),
     CONSTRAINT chk_attendances_email_status CHECK (email_status IN ('pending', 'sending', 'sent', 'failed'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
