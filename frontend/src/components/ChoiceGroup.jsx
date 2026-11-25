@@ -26,7 +26,10 @@ export function ChoiceGroup({
           </span>
         )}
       </legend>
-      <div className="ib-choice-group">
+      <div
+        className="ib-choice-group"
+        style={{ '--ib-choice-cols': Math.max(1, options.length) }}
+      >
         {options.map((opt) => {
           const optId = `${name || 'choice'}-${autoId}-${opt.value}`
           const isChecked = value === opt.value
