@@ -3,62 +3,113 @@
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: var(--font-sans);
 
-  /* Brand & Structural Palette (WCAG AA checked) */
-  --color-primary: #5b5bf0;
-  --color-primary-hover: #4b4be5;
-  --color-primary-active: #3f3fd9;
-  --color-primary-text: #4338ca; /* 7.07:1 on #eef2ff, 5.46:1 (#4b4be5) on #f8fafc */
-  --color-primary-tint: #eef2ff;
-  --color-primary-ring: rgba(91, 91, 240, 0.25);
+  /* InfoBrains Brand Palette (extracted from logo-icon.png) */
+  --brand-primary-50: #eef5fc;
+  --brand-primary-100: #dae9f8;
+  --brand-primary-200: #b8d4f1;
+  --brand-primary-300: #8ab7e7;
+  --brand-primary-400: #5491d8;
+  --brand-primary-500: #2e6fc0;
+  --brand-primary-600: #24528a; /* Dominant logo cobalt blue (7.93:1 with white) */
+  --brand-primary-700: #1d416e;
+  --brand-primary-800: #183358;
+  --brand-primary-900: #132744;
 
-  --color-accent: #22d3ee; /* 10.16:1 on #0b1230 navy */
-  --color-accent-on-light: #0e7490;
-  --color-navy: #0b1230;
-  --color-violet: #a855f7;
-  --color-teal: #2dd4bf;
+  --brand-accent-50: #ecfbff;
+  --brand-accent-100: #d4f5ff;
+  --brand-accent-200: #aeeeff;
+  --brand-accent-300: #76dfff;
+  --brand-accent-400: #35cafa; /* 9.47:1 on navy-950 */
+  --brand-accent-500: #08b0f8; /* Electric logo cyan (7.40:1 on navy-950) */
+  --brand-accent-600: #0284c7;
+  --brand-accent-700: #0369a1; /* 5.93:1 on white */
+  --brand-accent-800: #075985;
+  --brand-accent-900: #0c4a6e;
 
-  /* Navy Canvas & Dark Admin Mode Surfaces (derived from --color-navy) */
-  --bg-page: var(--color-navy);
-  --bg-canvas-elevated: rgba(11, 18, 48, 0.96);
-  --bg-dark-surface: #131b40;
-  --bg-dark-surface-alt: #18224f;
-  --bg-dark-glass: #131b40;
-  --bg-dark-input: #1b254b;
+  --brand-navy-950: #0b1628;
+  --brand-navy-900: #12203a;
+  --brand-navy-800: #1a2b4c;
+  --brand-navy-700: #21344e; /* Darkest pixel from logo */
+  --brand-cyan-highlight: #58f0ff; /* Lightest logo pixel */
+
+  /* shadcn/ui Theme Variables (Light Form Card / Confirmation Context) */
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: var(--brand-primary-600);
+  --primary-foreground: #ffffff;
+  --secondary: var(--brand-primary-50);
+  --secondary-foreground: var(--brand-primary-700);
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --accent: var(--brand-primary-100);
+  --accent-foreground: var(--brand-primary-700);
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #cbd5e1;
+  --input: #78869b; /* 3.70:1 against #ffffff (WCAG 1.4.11 non-text AA) */
+  --ring: var(--brand-primary-600);
+  --radius: 0.75rem; /* 12px control base */
+
+  /* App Structural Tokens Mapped to Brand Palette */
+  --color-primary: var(--brand-primary-600);
+  --color-primary-hover: var(--brand-primary-700);
+  --color-primary-active: var(--brand-primary-800);
+  --color-primary-text: var(--brand-primary-700);
+  --color-primary-tint: var(--brand-primary-50);
+  --color-primary-ring: rgba(36, 82, 138, 0.28);
+
+  --color-accent: var(--brand-accent-400);
+  --color-accent-on-light: var(--brand-accent-700);
+  --color-navy: var(--brand-navy-950);
+  --color-violet: var(--brand-primary-500);
+  --color-teal: var(--brand-accent-500);
+
+  /* Dark Navy Shell & Admin Mode Surfaces */
+  --bg-page: var(--brand-navy-950);
+  --bg-canvas-elevated: rgba(11, 22, 40, 0.96);
+  --bg-dark-surface: var(--brand-navy-900);
+  --bg-dark-surface-alt: var(--brand-navy-800);
+  --bg-dark-glass: var(--brand-navy-900);
+  --bg-dark-input: var(--brand-navy-800);
   --border-dark: rgba(148, 163, 184, 0.24);
   --border-dark-input: #64748b;
-  --border-dark-glow: rgba(91, 91, 240, 0.42);
+  --border-dark-glow: rgba(53, 202, 250, 0.36);
 
   /* Crisp Light Form Surfaces */
-  --bg-surface: #f8fafc;
-  --bg-input: #ffffff;
-  --bg-subtle: #f1f5f9;
-  --border-subtle: #cbd5e1;
-  --border-input: #8391a6; /* 3.06:1 against #f8fafc, 3.19:1 against #ffffff (WCAG 1.4.11) */
+  --bg-surface: var(--background);
+  --bg-input: var(--card);
+  --bg-subtle: var(--muted);
+  --border-subtle: var(--border);
+  --border-input: var(--input);
 
   /* Typography Colors (WCAG AA+ on respective surfaces) */
-  --text-on-dark: #f8fafc; /* 17.55:1 on #0b1230, 15.95:1 on #131b40 */
-  --text-muted-dark: #cbd5e1; /* 12.37:1 on #0b1230, 11.24:1 on #131b40 */
-  --text-primary: #0f172a; /* 17.06:1 on #f8fafc, 17.85:1 on #ffffff */
-  --text-muted: #475569; /* 7.24:1 on #f8fafc, 7.58:1 on #ffffff */
-  --text-inverse: #ffffff; /* 5.00:1 on #5b5bf0 */
+  --text-on-dark: #f8fafc;
+  --text-muted-dark: #cbd5e1;
+  --text-primary: var(--foreground);
+  --text-muted: var(--muted-foreground);
+  --text-inverse: #ffffff;
 
-  /* Semantic Palette & AA-Adjusted Text Shades */
+  /* Semantic States - Light surface */
   --color-success: #16a34a;
   --color-success-bg: #ecfdf5;
   --color-success-border: #15803d;
-  --color-success-text: #15803d; /* 5.02:1 on #ffffff, 4.76:1 on #ecfdf5 */
+  --color-success-text: #15803d;
 
   --color-warning: #d97706;
   --color-warning-bg: #fffbeb;
   --color-warning-border: #b45309;
-  --color-warning-text: #92400e; /* >= 7:1 on #fffbeb */
+  --color-warning-text: #92400e;
 
-  --color-error: #dc2626; /* 4.83:1 on #ffffff, 4.62:1 on #f8fafc */
+  --color-error: #dc2626;
   --color-error-bg: #fef2f2;
   --color-error-border: #dc2626;
-  --color-error-text: #b91c1c; /* 5.91:1 on #fef2f2, 6.20:1 on #f8fafc */
+  --color-error-text: #b91c1c;
 
-  /* Semantic States - Dark Admin Area Context (AA contrast >= 4.5:1) */
+  /* Semantic States - Dark admin surface (AA >= 4.5:1) */
   --dark-success-bg: rgba(6, 78, 59, 0.55);
   --dark-success-border: rgba(52, 211, 153, 0.45);
   --dark-success-text: #6ee7b7;
@@ -69,11 +120,11 @@
 
   --dark-error-bg: rgba(127, 29, 29, 0.55);
   --dark-error-border: rgba(248, 113, 113, 0.55);
-  --dark-error-text: #fecaca;
+  --dark-error-text: #fca5a5;
 
-  --dark-info-bg: rgba(14, 116, 144, 0.28);
-  --dark-info-border: rgba(34, 211, 238, 0.4);
-  --dark-info-text: #67e8f9;
+  --dark-info-bg: rgba(3, 105, 161, 0.34);
+  --dark-info-border: rgba(53, 202, 250, 0.45);
+  --dark-info-text: #7dd3fc;
 
   /* 4px Spacing Scale */
   --space-1: 4px;
@@ -84,7 +135,7 @@
   --space-6: 24px;
   --space-8: 32px;
 
-  /* Radii (12px controls, 16px cards) & Soft Shadows */
+  /* Radii & Elevation */
   --radius-control: 12px;
   --radius-card: 16px;
   --radius-sm: 8px;
@@ -92,11 +143,35 @@
   --radius-lg: var(--radius-card);
   --radius-xl: var(--radius-card);
   --radius-pill: 999px;
-  --shadow-sm: 0 1px 4px rgba(3, 7, 18, 0.14);
-  --shadow-dropdown: 0 10px 28px -4px rgba(11, 18, 48, 0.16), 0 2px 6px rgba(11, 18, 48, 0.08);
-  --shadow-card: 0 4px 24px rgba(2, 6, 23, 0.36), 0 0 0 1px rgba(148, 163, 184, 0.14);
-  --shadow-glow-card: 0 4px 24px rgba(2, 6, 23, 0.24), 0 0 0 1px rgba(203, 213, 225, 0.2);
+  --shadow-sm: 0 1px 4px rgba(11, 22, 40, 0.14);
+  --shadow-dropdown: 0 10px 28px -4px rgba(11, 22, 40, 0.18), 0 2px 6px rgba(11, 22, 40, 0.08);
+  --shadow-card: 0 4px 24px rgba(11, 22, 40, 0.38), 0 0 0 1px rgba(148, 163, 184, 0.14);
+  --shadow-glow-card: 0 4px 24px rgba(11, 22, 40, 0.24), 0 0 0 1px rgba(203, 213, 225, 0.2);
 
   /* Motion */
   --transition-fast: 150ms ease;
+}
+
+/* Dark admin scope using the same brand navy tokens */
+.ib-admin-dark,
+.ib-card--dark {
+  --background: var(--brand-navy-950);
+  --foreground: #f8fafc;
+  --card: var(--brand-navy-900);
+  --card-foreground: #f8fafc;
+  --popover: var(--brand-navy-900);
+  --popover-foreground: #f8fafc;
+  --primary: var(--brand-primary-500);
+  --primary-foreground: #ffffff;
+  --secondary: var(--brand-navy-800);
+  --secondary-foreground: #f8fafc;
+  --muted: var(--brand-navy-800);
+  --muted-foreground: #cbd5e1;
+  --accent: var(--brand-navy-800);
+  --accent-foreground: var(--brand-accent-400);
+  --destructive: #991b1b;
+  --destructive-foreground: #fca5a5;
+  --border: rgba(148, 163, 184, 0.24);
+  --input: #64748b;
+  --ring: var(--brand-accent-400);
 }

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import heroBrainUrl from '../assets/hero-brain.webp'
+import logoUrl from '../assets/logo-icon.webp'
 import {
   Alert,
   Card,
@@ -155,6 +156,10 @@ export function PublicAttendancePage() {
                 </svg>
               </div>
             </div>
+          </div>
+
+          <div className="ib-success-brand">
+            <img src={logoUrl} alt="InfoBrains Club" width={36} height={36} decoding="async" />
           </div>
 
           <h1 id="success-heading" className="ib-success-title">

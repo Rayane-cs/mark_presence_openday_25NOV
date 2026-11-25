@@ -1,41 +1,50 @@
-# InfoBrains Open Day — UI Design System
+# InfoBrains Open Day — Brand Palette & Design System
 
-Tokens live in `frontend/src/styles/tokens.css`.
+Tokens live in `frontend/src/styles/tokens.css` (and shadcn/Tailwind mappings in `frontend/src/index.css`).
 
-## 1. Color Palette (WCAG AA Checked)
+## 1. Logo Color Extraction (`logo-icon.png`)
 
-| Token | Hex / Value | Usage |
-| --- | --- | --- |
-| `--color-navy` / `--bg-page` | `#0b1230` | Navy structural canvas and dark shell |
-| `--bg-dark-surface` | `#131b40` | Dark-mode admin cards, panels, and login container |
-| `--bg-dark-input` | `#1b254b` | Dark-mode inputs inside the admin area only |
-| `--bg-surface` | `#f8fafc` | Public attendance form and confirmation card surface |
-| `--bg-input` | `#ffffff` | Crisp light inputs and floating dropdown menu panel |
-| `--text-primary` | `#0f172a` | Primary headings, labels, and values on light surfaces (17.06:1 on `#f8fafc`) |
-| `--text-muted` | `#475569` | Helpers, placeholders, and secondary copy on light surfaces (7.24:1 on `#f8fafc`) |
-| `--text-on-dark` | `#f8fafc` | Primary copy on navy and dark admin surfaces (15.95:1 on `#131b40`) |
-| `--text-muted-dark` | `#cbd5e1` | Secondary labels on dark admin surfaces (11.24:1 on `#131b40`) |
-| `--color-primary` | `#5b5bf0` | Primary buttons and selected level chips (`#ffffff` text = 5.00:1) |
-| `--color-primary-hover` | `#4b4be5` | Primary hover fill (`#ffffff` text = 6.11:1) |
-| `--color-primary-text` | `#4338ca` | Active dropdown label/check on `#eef2ff` tint (7.07:1) |
-| `--color-accent` | `#22d3ee` | High-contrast tech highlight and dark-mode focus ring (10.16:1 on `#0b1230`) |
-| `--color-success` / `--color-success-text` | `#16a34a` / `#15803d` | Valid field checkmark (`5.02:1` on `#ffffff`) and confirmation alerts (`4.76:1` on `#ecfdf5`) |
-| `--color-warning` / `--color-warning-text` | `#d97706` / `#92400e` | Delay/queue warnings (`>= 7:1` on `#fffbeb`) |
-| `--color-error` / `--color-error-text` | `#dc2626` / `#b91c1c` | Field error border/text (`4.62:1` on `#f8fafc`) and alert text (`5.91:1` on `#fef2f2`) |
+Sampled directly from the attached InfoBrains emblem (`500x500` RGBA):
+- **Primary (Logo Cobalt Blue):** `#24528A` (dominant stroke clusters `#284878`–`#245894`)
+- **Secondary (Ocean Azure):** `#2E6FC0` (transition strokes)
+- **Accent (Electric Brain Cyan):** `#08B0F8` (brain crest and left pulse strokes)
+- **Darkest Logo Tone:** `#21344E` (extended into deep navy `--brand-navy-950: #0B1628`)
+- **Lightest Logo Tone:** `#58F0FF` (bright cyan highlight) pairing cleanly with neutral surface `#F8FAFC` / `#FFFFFF`
 
-## 2. Typography
+## 2. Full Scale & WCAG AA Verification
 
-- **Single Font Family:** `'Plus Jakarta Sans'`, system fallback (permitted via CSP `fonts.googleapis.com` / `fonts.gstatic.com`), using `font-variant-numeric: tabular-nums` (`.ib-mono`) for registration codes and metrics.
+### Primary Scale (`--brand-primary-50` .. `900`)
+`50: #EEF5FC` · `100: #DAE9F8` · `200: #B8D4F1` · `300: #8AB7E7` · `400: #5491D8` · `500: #2E6FC0` · `600: #24528A` · `700: #1D416E` · `800: #183358` · `900: #132744`
 
-## 3. Radii, Spacing & Controls
+### Accent Scale (`--brand-accent-50` .. `900`)
+`50: #ECFBFF` · `100: #D4F5FF` · `200: #AEEBFF` · `300: #76DFFF` · `400: #35CAFA` · `500: #08B0F8` · `600: #0284C7` · `700: #0369A1` · `800: #075985` · `900: #0C4A6E`
 
-- **Spacing Scale:** `4px` base (`--space-1: 4px` through `--space-8: 32px`).
-- **Radii:** `--radius-control: 12px` for inputs, select trigger, dropdown panel, level chips, and buttons; `--radius-card: 16px` for cards and modals.
-- **Form Controls:** `48px` input/trigger/submit height, `1px` borders (`#8391a6`, 3.06:1 non-text contrast), `2px` primary focus ring, `44px` minimum chip and dropdown option targets, `150ms` dropdown transition (disabled under `prefers-reduced-motion`).
-- **Dark Mode:** Applied strictly to the admin area (`.ib-card--dark`) using the same token system.
+### Navy & Neutral Surfaces
+- Dark Canvas (`--brand-navy-950`): `#0B1628`
+- Dark Admin Card (`--brand-navy-900`): `#12203A`
+- Dark Admin Input (`--brand-navy-800`): `#1A2B4C`
+- Light Page/Card Background (`--background`): `#F8FAFC` / `#FFFFFF`
 
-## 4. Assets & Iconography
+### Semantic Colors (AA-Adjusted Text Shades)
+- **Success:** `#16A34A` (`--color-success-text: #15803D` on light `#FFFFFF` = 5.02:1; `#6EE7B7` on dark `#12203A` = 10.65:1)
+- **Warning:** `#D97706` (`--color-warning-text: #92400E` on `#FFFBEB` = 6.84:1; `#FCD34D` on dark `#12203A` = 11.26:1)
+- **Error / Destructive:** `#DC2626` (`--color-error-text: #B91C1C` on `#FEF2F2` = 5.91:1; `#FCA5A5` on dark `#12203A` = 8.55:1)
 
-- `frontend/src/assets/logo-icon.png` — Club emblem displayed in the header and admin sign-in.
-- `frontend/src/assets/hero-brain.webp` — Compressed transparent WebP hero illustration (`416x200`, lazy-loaded).
-- `frontend/src/components/Icons.jsx` — Inline `1.8px` stroke icons (`aria-hidden="true"`, zero external icon scripts).
+### Verified Text / Background Pairs
+| Foreground | Background | Ratio | Usage |
+| --- | --- | --- | --- |
+| `#FFFFFF` | `#24528A` | **7.93:1** | Primary buttons & selected Level chips |
+| `#FFFFFF` | `#1D416E` | **10.33:1** | Primary hover / pressed state |
+| `#0F172A` | `#F8FAFC` / `#FFFFFF` | **17.06:1 / 17.85:1** | Form headings, labels, input values |
+| `#475569` | `#F8FAFC` / `#FFFFFF` | **7.24:1 / 7.58:1** | Helper text, subtitles, muted copy |
+| `#1D416E` | `#EEF5FC` | **9.39:1** | Secondary/selected option highlight |
+| `#35CAFA` | `#0B1628` | **9.47:1** | Accent highlights on dark canvas |
+| `#0369A1` | `#FFFFFF` | **5.93:1** | Accessible accent text on light cards |
+| `#F8FAFC` | `#12203A` | **15.52:1** | Dark admin card headings & table rows |
+| `#CBD5E1` | `#12203A` | **10.94:1** | Dark admin subtitles & table headers |
+| `#78869B` (border) | `#FFFFFF` | **3.70:1** | Non-text input border contrast |
+
+## 3. Typography & Assets
+
+- **Font:** Single font family `'Plus Jakarta Sans'` (CSP-permitted Google Fonts host), with tabular numerals (`tabular-nums`) for IDs, timestamps, and metrics.
+- **Logo Assets:** `frontend/src/assets/logo-icon.webp` (`4.8 KB`, `192x192` WebP) rendered in header, success confirmation, and admin sign-in; `frontend/public/favicon.webp` (`1.5 KB`, `64x64` WebP) wired as favicon.

@@ -146,41 +146,48 @@ def build_confirmation_message(
     html_body = f"""<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f1f5f9;padding:24px 12px;">
+<body style="margin:0;padding:0;background-color:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f8fafc;padding:24px 12px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background-color:#ffffff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background-color:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;">
           <tr>
-            <td style="background-color:#0f172a;padding:20px 24px;color:#ffffff;">
-              <p style="margin:0;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#93c5fd;">InfoBrains Club</p>
-              <h1 style="margin:6px 0 0 0;font-size:20px;line-height:1.3;color:#ffffff;">Attendance Confirmed</h1>
+            <td style="background-color:#0b1628;border-bottom:3px solid #24528a;padding:20px 24px;color:#ffffff;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="width:36px;height:36px;border-radius:8px;background-color:#24528a;border:1px solid #35cafa;text-align:center;vertical-align:middle;font-weight:bold;font-size:14px;color:#ffffff;letter-spacing:0.5px;">IB</td>
+                  <td style="padding-left:12px;vertical-align:middle;">
+                    <p style="margin:0;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#35cafa;font-weight:bold;">InfoBrains Club</p>
+                    <h1 style="margin:4px 0 0 0;font-size:20px;line-height:1.3;color:#ffffff;">Attendance Confirmed</h1>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
           <tr>
             <td style="padding:24px;">
               <p style="margin:0 0 12px 0;font-size:15px;line-height:1.5;color:#0f172a;">Hello <strong>{esc_name}</strong>,</p>
-              <p style="margin:0 0 16px 0;font-size:15px;line-height:1.5;color:#334155;">Your presence has been recorded for <strong>{esc_event}</strong>.</p>
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:12px 16px;margin-bottom:18px;">
-                <tr><td style="padding:4px 0;color:#0f172a;font-size:14px;"><strong>Event:</strong> {esc_event}</td></tr>
+              <p style="margin:0 0 16px 0;font-size:15px;line-height:1.5;color:#475569;">Your presence has been recorded for <strong style="color:#0f172a;">{esc_event}</strong>.</p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#eef5fc;border:1px solid #b8d4f1;border-radius:8px;padding:12px 16px;margin-bottom:18px;">
+                <tr><td style="padding:4px 0;color:#1d416e;font-size:14px;"><strong>Event:</strong> {esc_event}</td></tr>
                 {event_meta_rows}
               </table>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;font-size:14px;">
                 <tr>
-                  <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#475569;width:40%;">Full Name</td>
-                  <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-weight:bold;">{esc_name}</td>
+                  <td style="padding:8px 10px;border-bottom:1px solid #cbd5e1;color:#475569;width:40%;">Full Name</td>
+                  <td style="padding:8px 10px;border-bottom:1px solid #cbd5e1;color:#0f172a;font-weight:bold;">{esc_name}</td>
                 </tr>
                 <tr>
-                  <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#475569;">Registration Number</td>
-                  <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-weight:bold;">{esc_reg}</td>
+                  <td style="padding:8px 10px;border-bottom:1px solid #cbd5e1;color:#475569;">Registration Number</td>
+                  <td style="padding:8px 10px;border-bottom:1px solid #cbd5e1;color:#24528a;font-weight:bold;">{esc_reg}</td>
                 </tr>
                 <tr>
-                  <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#475569;">Specialty</td>
-                  <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;">{esc_spec}</td>
+                  <td style="padding:8px 10px;border-bottom:1px solid #cbd5e1;color:#475569;">Specialty</td>
+                  <td style="padding:8px 10px;border-bottom:1px solid #cbd5e1;color:#0f172a;">{esc_spec}</td>
                 </tr>
                 <tr>
-                  <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#475569;">Level</td>
-                  <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;">{esc_level}</td>
+                  <td style="padding:8px 10px;border-bottom:1px solid #cbd5e1;color:#475569;">Level</td>
+                  <td style="padding:8px 10px;border-bottom:1px solid #cbd5e1;color:#0f172a;">{esc_level}</td>
                 </tr>
                 <tr>
                   <td style="padding:8px 10px;color:#475569;">Email</td>
@@ -190,7 +197,7 @@ def build_confirmation_message(
             </td>
           </tr>
           <tr>
-            <td style="background-color:#f8fafc;padding:14px 24px;border-top:1px solid #e2e8f0;font-size:12px;color:#475569;">
+            <td style="background-color:#f8fafc;padding:14px 24px;border-top:1px solid #cbd5e1;font-size:12px;color:#475569;">
               InfoBrains Open Day Attendance &bull; Automated confirmation message
             </td>
           </tr>

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import logoUrl from '../assets/logo-icon.png'
+import logoUrl from '../assets/logo-icon.webp'
 import { ApiError, api } from '../lib/api.js'
 import { Alert, Card, SubmitButton, TextField } from './index.js'
 import { ArrowRightIcon, EyeIcon, EyeOffIcon, LockIcon } from './Icons.jsx'
