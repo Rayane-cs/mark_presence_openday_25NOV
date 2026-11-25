@@ -487,6 +487,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
             }}
             options={SPECIALTY_OPTIONS}
             placeholder="All specialties"
+            native
           />
           <SelectField
             label="Level"
@@ -498,6 +499,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
             }}
             options={LEVEL_OPTIONS}
             placeholder="All levels"
+            native
           />
           <SelectField
             label="Sort"
@@ -509,6 +511,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
             }}
             options={SORT_OPTIONS}
             placeholder=""
+            native
           />
         </div>
 

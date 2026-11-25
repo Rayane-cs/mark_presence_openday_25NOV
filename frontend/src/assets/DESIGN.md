@@ -1,50 +1,41 @@
 # InfoBrains Open Day — UI Design System
 
-Extracted from the 5 UI reference screens (`public-desktop`, `public-mobile`, `success-mobile`, `admin-login`, `admin-dashboard`). Tokens live in `frontend/src/styles/tokens.css`.
+Tokens live in `frontend/src/styles/tokens.css`.
 
 ## 1. Color Palette (WCAG AA Checked)
 
 | Token | Hex / Value | Usage |
 | --- | --- | --- |
-| `--bg-canvas` | `#0b1026` | Deep midnight navy canvas for all views |
-| `--bg-canvas-elevated` | `#111838` | Header / footer translucent backdrop |
-| `--bg-dark-surface` | `#131b40` | Admin stat cards, chart panels, records card |
-| `--bg-dark-glass` | `rgba(30, 38, 66, 0.88)` | Centered admin sign-in frosted card |
-| `--bg-dark-input` | `#232c49` | Dark-theme password & filter inputs |
-| `--bg-light-card` | `#f8f9fd` / `#ffffff` | Public registration & confirmation summary card |
-| `--bg-light-input` | `#ffffff` | Inputs inside crisp white student card |
-| `--text-on-dark` | `#f8fafc` | Primary headings & body text on midnight navy (16.4:1 contrast) |
-| `--text-muted-dark` | `#cbd5e1` | Secondary labels & subtitles on dark surfaces (11.2:1 contrast) |
-| `--text-on-light` | `#0f172a` | Labels, values, titles inside white card (17.5:1 contrast) |
-| `--text-muted-light` | `#475569` | Hints, placeholders, metadata inside white card (7.2:1 contrast) |
-| `--color-primary` | `#4f46e5` | Primary action fill & active pills (6.3:1 vs `#ffffff`) |
-| `--color-primary-bright` | `#6062f4` | Indigo gradient peak on primary buttons & active states |
-| `--color-accent` | `#22d3ee` | Cyan tech highlight, "Open Day" gradient, live indicator |
-| `--color-accent-on-light` | `#0e7490` | High-contrast cyan variant when placed on white (`>= 5.3:1`) |
-| `--color-violet` | `#a855f7` | Neural network / donut segment secondary accent |
-
-### Semantic Status Badges
-
-- **Sent / Success:** Dark surface pill `#064e3b` / text `#6ee7b7`; light alert `#ecfdf5` / text `#065f46`
-- **Pending / Warning:** Dark surface pill `#451a03` / text `#fcd34d`; light alert `#fffbeb` / text `#92400e`
-- **Failed / Error:** Dark surface pill `#450a0a` / text `#fca5a5`; light alert `#fef2f2` / text `#991b1b`
-- **NEW live pill:** `#22d3ee` background with `#082f49` dark bold label (11.2:1 contrast)
+| `--color-navy` / `--bg-page` | `#0b1230` | Navy structural canvas and dark shell |
+| `--bg-dark-surface` | `#131b40` | Dark-mode admin cards, panels, and login container |
+| `--bg-dark-input` | `#1b254b` | Dark-mode inputs inside the admin area only |
+| `--bg-surface` | `#f8fafc` | Public attendance form and confirmation card surface |
+| `--bg-input` | `#ffffff` | Crisp light inputs and floating dropdown menu panel |
+| `--text-primary` | `#0f172a` | Primary headings, labels, and values on light surfaces (17.06:1 on `#f8fafc`) |
+| `--text-muted` | `#475569` | Helpers, placeholders, and secondary copy on light surfaces (7.24:1 on `#f8fafc`) |
+| `--text-on-dark` | `#f8fafc` | Primary copy on navy and dark admin surfaces (15.95:1 on `#131b40`) |
+| `--text-muted-dark` | `#cbd5e1` | Secondary labels on dark admin surfaces (11.24:1 on `#131b40`) |
+| `--color-primary` | `#5b5bf0` | Primary buttons and selected level chips (`#ffffff` text = 5.00:1) |
+| `--color-primary-hover` | `#4b4be5` | Primary hover fill (`#ffffff` text = 6.11:1) |
+| `--color-primary-text` | `#4338ca` | Active dropdown label/check on `#eef2ff` tint (7.07:1) |
+| `--color-accent` | `#22d3ee` | High-contrast tech highlight and dark-mode focus ring (10.16:1 on `#0b1230`) |
+| `--color-success` / `--color-success-text` | `#16a34a` / `#15803d` | Valid field checkmark (`5.02:1` on `#ffffff`) and confirmation alerts (`4.76:1` on `#ecfdf5`) |
+| `--color-warning` / `--color-warning-text` | `#d97706` / `#92400e` | Delay/queue warnings (`>= 7:1` on `#fffbeb`) |
+| `--color-error` / `--color-error-text` | `#dc2626` / `#b91c1c` | Field error border/text (`4.62:1` on `#f8fafc`) and alert text (`5.91:1` on `#fef2f2`) |
 
 ## 2. Typography
 
-- **Primary Sans:** `'Plus Jakarta Sans'`, system fallback (already permitted in CSP via `fonts.googleapis.com` / `fonts.gstatic.com`)
-- **Monospace:** `'JetBrains Mono'` for registration numbers, stat counters, and timestamps
-- **Display Scale:** Hero heading `clamp(2rem, 4vw, 3.25rem)` (`700–800`), Card heading `1.375rem` (`700`), Stat values `1.75rem` (`700`), Table headers `0.75rem` uppercase tracking `0.06em`
+- **Single Font Family:** `'Plus Jakarta Sans'`, system fallback (permitted via CSP `fonts.googleapis.com` / `fonts.gstatic.com`), using `font-variant-numeric: tabular-nums` (`.ib-mono`) for registration codes and metrics.
 
-## 3. Radii, Spacing & Shadows
+## 3. Radii, Spacing & Controls
 
-- **Radii:** `--radius-sm: 8px`, `--radius-md: 10px`, `--radius-lg: 16px`, `--radius-xl: 18px`, `--radius-pill: 999px`
-- **Spacing Scale:** `4px` base (`--space-1` `0.25rem` through `--space-8` `2rem`)
-- **Elevation:** Glow-bordered cards (`0 20px 50px rgba(3, 7, 18, 0.55), 0 0 0 1px rgba(99, 102, 241, 0.22)`) replacing flat drop shadows
+- **Spacing Scale:** `4px` base (`--space-1: 4px` through `--space-8: 32px`).
+- **Radii:** `--radius-control: 12px` for inputs, select trigger, dropdown panel, level chips, and buttons; `--radius-card: 16px` for cards and modals.
+- **Form Controls:** `48px` input/trigger/submit height, `1px` borders (`#8391a6`, 3.06:1 non-text contrast), `2px` primary focus ring, `44px` minimum chip and dropdown option targets, `150ms` dropdown transition (disabled under `prefers-reduced-motion`).
+- **Dark Mode:** Applied strictly to the admin area (`.ib-card--dark`) using the same token system.
 
 ## 4. Assets & Iconography
 
-- `frontend/src/assets/infobrains-logo.svg` — Vector InfoBrains neural brain emblem (cyan → indigo → violet gradient, explicit width/height)
-- `frontend/src/assets/hero-brain.webp` — Compressed transparent WebP hero illustration extracted from the desktop reference (`416x200`, lazy-loaded on non-critical placement)
-- `frontend/src/assets/circuit-pattern.svg` — Lightweight decorative blueprint circuit background layer
-- `frontend/src/components/Icons.jsx` — Minimal inline `1.75px` stroke UI icons (`24x24` viewBox, explicit dimensions, `aria-hidden="true"`, zero external dependencies)
+- `frontend/src/assets/logo-icon.png` — Club emblem displayed in the header and admin sign-in.
+- `frontend/src/assets/hero-brain.webp` — Compressed transparent WebP hero illustration (`416x200`, lazy-loaded).
+- `frontend/src/components/Icons.jsx` — Inline `1.8px` stroke icons (`aria-hidden="true"`, zero external icon scripts).

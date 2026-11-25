@@ -44,6 +44,10 @@ export function PublicAttendancePage() {
   const [submitted, setSubmitted] = useState(null)
   const submittingRef = useRef(false)
 
+  const liveErrors = validateAttendanceForm(form).errors
+  const isValidField = (field) =>
+    Boolean(form[field].trim()) && !fieldErrors[field] && !liveErrors[field]
+
   function handleFieldChange(field) {
     return (event) => {
       const value = event.target.value
@@ -319,6 +323,7 @@ export function PublicAttendancePage() {
               icon={<UserIcon size={17} />}
               autoComplete="name"
               maxLength={120}
+              valid={isValidField('full_name')}
               error={fieldErrors.full_name}
               disabled={isSubmitting}
               required
@@ -334,6 +339,7 @@ export function PublicAttendancePage() {
               icon={<HashIcon size={17} />}
               autoCapitalize="characters"
               maxLength={30}
+              valid={isValidField('registration_number')}
               error={fieldErrors.registration_number}
               disabled={isSubmitting}
               required
@@ -373,6 +379,7 @@ export function PublicAttendancePage() {
               icon={<MailIcon size={17} />}
               autoComplete="email"
               maxLength={254}
+              valid={isValidField('email')}
               error={fieldErrors.email}
               disabled={isSubmitting}
               required

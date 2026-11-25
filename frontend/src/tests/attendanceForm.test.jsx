@@ -24,9 +24,8 @@ function fillValidForm() {
   fireEvent.change(screen.getByLabelText(/Registration Number/i), {
     target: { value: ' 2025 / inf - 007 ' },
   })
-  fireEvent.change(screen.getByLabelText(/Specialty/i), {
-    target: { value: 'INFORMATIQUE' },
-  })
+  fireEvent.click(screen.getByLabelText(/Specialty/i))
+  fireEvent.click(screen.getByRole('option', { name: 'Informatique (CS)' }))
   fireEvent.click(screen.getByRole('radio', { name: 'L3' }))
   fireEvent.change(screen.getByLabelText(/Email Address/i), {
     target: { value: 'Amine@Example.COM' },

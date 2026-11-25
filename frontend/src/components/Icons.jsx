@@ -191,3 +191,20 @@ export function CloseIcon(props) {
     </SvgIcon>
   )
 }
+
+export function ChevronDownIcon(props) {
+  return (
+    <SvgIcon {...props}>
+      <path d="m6 9 6 6 6-6" />
+    </SvgIcon>
+  )
+}
+
+export function AlertCircleIcon(props) {
+  return (
+    <SvgIcon {...props}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 8v4M12 16h.01" />
+    </SvgIcon>
+  )
+}

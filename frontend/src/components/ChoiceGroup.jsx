@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { CheckIcon } from './Icons.jsx'
+import { AlertCircleIcon, CheckIcon } from './Icons.jsx'
 
 export function ChoiceGroup({
   legend,
@@ -51,7 +51,8 @@ export function ChoiceGroup({
       </div>
       {error && (
         <p id={errorId} className="ib-error-text" role="alert">
-          {error}
+          <AlertCircleIcon size={15} className="ib-error-icon" />
+          <span>{error}</span>
         </p>
       )}
     </fieldset>

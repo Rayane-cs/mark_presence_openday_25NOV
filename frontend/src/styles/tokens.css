@@ -1,57 +1,64 @@
 :root {
-  /* Typography */
+  /* Single Font Family + Tabular Numerals */
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: var(--font-sans);
 
-  /* Dark Midnight Canvas & Surfaces (InfoBrains command center theme) */
-  --bg-page: #0b1026;
-  --bg-canvas-elevated: rgba(13, 20, 48, 0.84);
-  --bg-dark-surface: #131b40;
-  --bg-dark-surface-alt: #18214b;
-  --bg-dark-glass: rgba(30, 38, 66, 0.9);
-  --bg-dark-input: #232c49;
-  --border-dark: rgba(148, 163, 184, 0.22);
-  --border-dark-input: #64748b;
-  --border-dark-glow: rgba(99, 102, 241, 0.42);
-
-  /* Crisp Light Surfaces (for high-clarity student form & confirmation card) */
-  --bg-surface: #ffffff;
-  --bg-subtle: #f1f5f9;
-  --border-subtle: #cbd5e1;
-  --border-input: #64748b;
-
-  /* Typography Colors (WCAG AA+ on respective surfaces) */
-  --text-on-dark: #f8fafc;
-  --text-muted-dark: #cbd5e1;
-  --text-primary: #0f172a;
-  --text-muted: #475569;
-  --text-inverse: #ffffff;
-
-  /* Brand Palette */
-  --color-primary: #4f46e5;
-  --color-primary-bright: #5b5ef5;
-  --color-primary-hover: #4338ca;
+  /* Brand & Structural Palette (WCAG AA checked) */
+  --color-primary: #5b5bf0;
+  --color-primary-hover: #4b4be5;
+  --color-primary-active: #3f3fd9;
+  --color-primary-text: #4338ca; /* 7.07:1 on #eef2ff, 5.46:1 (#4b4be5) on #f8fafc */
   --color-primary-tint: #eef2ff;
-  --color-primary-ring: rgba(91, 94, 245, 0.35);
-  --color-accent: #22d3ee;
+  --color-primary-ring: rgba(91, 91, 240, 0.25);
+
+  --color-accent: #22d3ee; /* 10.16:1 on #0b1230 navy */
   --color-accent-on-light: #0e7490;
+  --color-navy: #0b1230;
   --color-violet: #a855f7;
   --color-teal: #2dd4bf;
 
-  /* Semantic States - Light surface context */
+  /* Navy Canvas & Dark Admin Mode Surfaces (derived from --color-navy) */
+  --bg-page: var(--color-navy);
+  --bg-canvas-elevated: rgba(11, 18, 48, 0.96);
+  --bg-dark-surface: #131b40;
+  --bg-dark-surface-alt: #18224f;
+  --bg-dark-glass: #131b40;
+  --bg-dark-input: #1b254b;
+  --border-dark: rgba(148, 163, 184, 0.24);
+  --border-dark-input: #64748b;
+  --border-dark-glow: rgba(91, 91, 240, 0.42);
+
+  /* Crisp Light Form Surfaces */
+  --bg-surface: #f8fafc;
+  --bg-input: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --border-subtle: #cbd5e1;
+  --border-input: #8391a6; /* 3.06:1 against #f8fafc, 3.19:1 against #ffffff (WCAG 1.4.11) */
+
+  /* Typography Colors (WCAG AA+ on respective surfaces) */
+  --text-on-dark: #f8fafc; /* 17.55:1 on #0b1230, 15.95:1 on #131b40 */
+  --text-muted-dark: #cbd5e1; /* 12.37:1 on #0b1230, 11.24:1 on #131b40 */
+  --text-primary: #0f172a; /* 17.06:1 on #f8fafc, 17.85:1 on #ffffff */
+  --text-muted: #475569; /* 7.24:1 on #f8fafc, 7.58:1 on #ffffff */
+  --text-inverse: #ffffff; /* 5.00:1 on #5b5bf0 */
+
+  /* Semantic Palette & AA-Adjusted Text Shades */
+  --color-success: #16a34a;
   --color-success-bg: #ecfdf5;
-  --color-success-border: #059669;
-  --color-success-text: #065f46;
+  --color-success-border: #15803d;
+  --color-success-text: #15803d; /* 5.02:1 on #ffffff, 4.76:1 on #ecfdf5 */
 
+  --color-warning: #d97706;
   --color-warning-bg: #fffbeb;
-  --color-warning-border: #d97706;
-  --color-warning-text: #92400e;
+  --color-warning-border: #b45309;
+  --color-warning-text: #92400e; /* >= 7:1 on #fffbeb */
 
+  --color-error: #dc2626; /* 4.83:1 on #ffffff, 4.62:1 on #f8fafc */
   --color-error-bg: #fef2f2;
   --color-error-border: #dc2626;
-  --color-error-text: #991b1b;
+  --color-error-text: #b91c1c; /* 5.91:1 on #fef2f2, 6.20:1 on #f8fafc */
 
-  /* Semantic States - Dark surface context (AA contrast >= 4.5:1) */
+  /* Semantic States - Dark Admin Area Context (AA contrast >= 4.5:1) */
   --dark-success-bg: rgba(6, 78, 59, 0.55);
   --dark-success-border: rgba(52, 211, 153, 0.45);
   --dark-success-text: #6ee7b7;
@@ -68,25 +75,28 @@
   --dark-info-border: rgba(34, 211, 238, 0.4);
   --dark-info-text: #67e8f9;
 
-  /* Spacing Scale */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.25rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
+  /* 4px Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
 
-  /* Radii & Shadows */
+  /* Radii (12px controls, 16px cards) & Soft Shadows */
+  --radius-control: 12px;
+  --radius-card: 16px;
   --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 18px;
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-card);
+  --radius-xl: var(--radius-card);
   --radius-pill: 999px;
-  --shadow-sm: 0 1px 4px rgba(3, 7, 18, 0.18);
-  --shadow-card: 0 4px 24px rgba(2, 6, 23, 0.4), 0 0 0 1px rgba(148, 163, 184, 0.14);
-  --shadow-glow-card: 0 4px 24px rgba(2, 6, 23, 0.28), 0 0 0 1px rgba(203, 213, 225, 0.2);
+  --shadow-sm: 0 1px 4px rgba(3, 7, 18, 0.14);
+  --shadow-dropdown: 0 10px 28px -4px rgba(11, 18, 48, 0.16), 0 2px 6px rgba(11, 18, 48, 0.08);
+  --shadow-card: 0 4px 24px rgba(2, 6, 23, 0.36), 0 0 0 1px rgba(148, 163, 184, 0.14);
+  --shadow-glow-card: 0 4px 24px rgba(2, 6, 23, 0.24), 0 0 0 1px rgba(203, 213, 225, 0.2);
 
   /* Motion */
-  --transition-fast: 160ms ease;
+  --transition-fast: 150ms ease;
 }
