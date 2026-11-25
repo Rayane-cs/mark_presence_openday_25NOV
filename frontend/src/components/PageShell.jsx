@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import logoUrl from '../assets/logo-icon.png'
+import logoUrl from '../assets/logo-icon.webp'
 import { EVENT_INFO } from '../lib/validation.js'
 import { CalendarIcon } from './Icons.jsx'
 

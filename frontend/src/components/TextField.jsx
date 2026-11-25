@@ -1,4 +1,7 @@
 import { useId } from 'react'
+import { Input as UiInput } from '@/components/ui/input.jsx'
+import { Label as UiLabel } from '@/components/ui/label.jsx'
+import { cn } from '@/lib/utils'
 import { AlertCircleIcon, CheckIcon } from './Icons.jsx'
 
 export function TextField({
@@ -28,25 +31,16 @@ export function TextField({
   const showValidCheck = Boolean(valid && !error && !endAdornment)
   const hasEndSlot = Boolean(endAdornment) || showValidCheck
 
-  const inputClasses = [
-    'ib-input',
-    icon ? 'ib-input--with-icon' : '',
-    hasEndSlot ? 'ib-input--with-end' : '',
-    error ? 'ib-input--error' : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
-
   return (
     <div className="ib-field">
-      <label htmlFor={inputId} className={hideLabel ? 'ib-sr-only' : 'ib-label'}>
+      <UiLabel htmlFor={inputId} className={hideLabel ? 'ib-sr-only' : 'ib-label'}>
         {label}
         {required && (
           <span className="ib-required" aria-hidden="true">
             *
           </span>
         )}
-      </label>
+      </UiLabel>
 
       <div className="ib-input-wrap">
         {icon && (
@@ -54,7 +48,7 @@ export function TextField({
             {icon}
           </span>
         )}
-        <input
+        <UiInput
           id={inputId}
           name={name}
           type={type}
@@ -65,14 +59,23 @@ export function TextField({
           disabled={disabled}
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={describedBy}
-          className={inputClasses}
+          className={cn(
+            'ib-input',
+            icon && 'ib-input--with-icon',
+            hasEndSlot && 'ib-input--with-end',
+            error && 'ib-input--error'
+          )}
           {...rest}
         />
         {endAdornment ? (
           <div className="ib-input-end ib-input-end--interactive">{endAdornment}</div>
         ) : (
           showValidCheck && (
-            <span className="ib-input-end ib-input-valid-icon" aria-hidden="true" data-testid={`${name || 'field'}-valid-icon`}>
+            <span
+              className="ib-input-end ib-input-valid-icon"
+              aria-hidden="true"
+              data-testid={`${name || 'field'}-valid-icon`}
+            >
               <CheckIcon size={17} />
             </span>
           )

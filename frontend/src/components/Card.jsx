@@ -1,3 +1,14 @@
+import {
+  Card as UiCard,
+  CardAction as UiCardAction,
+  CardContent as UiCardContent,
+  CardDescription as UiCardDescription,
+  CardHeader as UiCardHeader,
+  CardTitle as UiCardTitle,
+} from '@/components/ui/card.jsx'
+import { Badge } from '@/components/ui/badge.jsx'
+import { cn } from '@/lib/utils'
+
 export function Card({
   title,
   subtitle,
@@ -8,20 +19,38 @@ export function Card({
   className = '',
   children,
 }) {
+  const isDark = surface === 'dark'
+
   return (
-    <Tag className={`ib-card ib-card--${surface} ${className}`.trim()}>
-      {(title || subtitle || badge) && (
-        <header className="ib-card-header">
-          <div className="ib-card-header-top">
-            <div>
-              {title && <HeadingTag className="ib-card-title">{title}</HeadingTag>}
-              {subtitle && <p className="ib-card-subtitle">{subtitle}</p>}
-            </div>
-            {badge && <span className="ib-card-badge">{badge}</span>}
-          </div>
-        </header>
+    <UiCard
+      className={cn(
+        'ib-card',
+        isDark ? 'ib-admin-dark ib-card--dark' : 'ib-card--light',
+        className
       )}
-      {children}
-    </Tag>
+    >
+      {(title || subtitle || badge) && (
+        <UiCardHeader className="ib-card-header">
+          <div>
+            {title && (
+              <UiCardTitle>
+                <HeadingTag className="ib-card-title">{title}</HeadingTag>
+              </UiCardTitle>
+            )}
+            {subtitle && (
+              <UiCardDescription className="ib-card-subtitle">{subtitle}</UiCardDescription>
+            )}
+          </div>
+          {badge && (
+            <UiCardAction>
+              <Badge variant={isDark ? 'info' : 'secondary'} className="ib-card-badge">
+                {badge}
+              </Badge>
+            </UiCardAction>
+          )}
+        </UiCardHeader>
+      )}
+      <UiCardContent className="p-0">{children}</UiCardContent>
+    </UiCard>
   )
 }

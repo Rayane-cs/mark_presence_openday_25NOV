@@ -1,4 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Badge } from '@/components/ui/badge.jsx'
+import { Button } from '@/components/ui/button.jsx'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table.jsx'
 import { AdminCharts } from './AdminCharts.jsx'
 import { AttendanceDetailModal } from './AttendanceDetailModal.jsx'
 import {
@@ -36,6 +46,12 @@ const SORT_OPTIONS = [
 function formatPct(part, total) {
   if (!total || total <= 0) return '0%'
   return `${Math.round((part / total) * 100)}%`
+}
+
+function statusBadgeVariant(status) {
+  if (status === 'sent') return 'success'
+  if (status === 'failed') return 'error'
+  return 'warning'
 }
 
 export function AdminDashboard({ onUnauthorized, onLogout }) {
@@ -330,15 +346,15 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   return (
-    <div className="ib-admin-stack">
+    <div className="ib-admin-dark ib-admin-stack">
       <div className="ib-admin-topbar">
         <div>
           <h1 className="ib-admin-heading">Admin Dashboard</h1>
           <div className="ib-admin-meta-line">
-            <span className="ib-live-pill">
+            <Badge variant="success" className="ib-live-pill">
               <span className="ib-live-dot ib-live-dot--green" aria-hidden="true" />
               <span>LIVE</span>
-            </span>
+            </Badge>
             <p className="ib-hint ib-hint--dark">
               {lastUpdatedAt
                 ? `Last updated: ${formatAlgiersDateTime(lastUpdatedAt, {
@@ -357,24 +373,26 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
               <span>Updating...</span>
             </span>
           )}
-          <button
+          <Button
             type="button"
-            className="ib-btn ib-btn--ghost ib-btn--sm"
+            variant="ghost"
+            size="sm"
             onClick={fetchDashboard}
             disabled={isFetching}
           >
             <RefreshIcon size={15} />
             <span>Refresh</span>
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="ib-btn ib-btn--primary ib-btn--sm"
+            variant="default"
+            size="sm"
             onClick={handleExportCsv}
             disabled={isExporting}
           >
             <DownloadIcon size={15} />
             <span>{isExporting ? 'Exporting...' : 'Export CSV'}</span>
-          </button>
+          </Button>
           <SubmitButton
             type="button"
             variant="ghost"
@@ -385,15 +403,16 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
           >
             Retry failed emails
           </SubmitButton>
-          <button
+          <Button
             type="button"
-            className="ib-btn ib-btn--ghost ib-btn--sm"
+            variant="ghost"
+            size="sm"
             onClick={handleLogout}
             disabled={isLoggingOut}
           >
             <LogOutIcon size={15} />
             <span>Logout</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -417,7 +436,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
             <span className="ib-stat-label">Total Registrations</span>
           </div>
           <strong className="ib-stat-value ib-mono">{totalCount}</strong>
-          <span className="ib-stat-tag ib-stat-tag--info">All checked-in students</span>
+          <Badge variant="info">All checked-in students</Badge>
         </div>
 
         <div className="ib-stat-card">
@@ -428,9 +447,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
             <span className="ib-stat-label">Emails Sent</span>
           </div>
           <strong className="ib-stat-value ib-mono">{sentCount}</strong>
-          <span className="ib-stat-tag ib-stat-tag--success">
-            {formatPct(sentCount, totalCount)} delivery rate
-          </span>
+          <Badge variant="success">{formatPct(sentCount, totalCount)} delivery rate</Badge>
         </div>
 
         <div className="ib-stat-card">
@@ -441,9 +458,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
             <span className="ib-stat-label">Pending</span>
           </div>
           <strong className="ib-stat-value ib-mono">{pendingCount}</strong>
-          <span className="ib-stat-tag ib-stat-tag--warning">
-            {formatPct(pendingCount, totalCount)} in queue
-          </span>
+          <Badge variant="warning">{formatPct(pendingCount, totalCount)} in queue</Badge>
         </div>
 
         <div className="ib-stat-card">
@@ -454,9 +469,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
             <span className="ib-stat-label">Failed</span>
           </div>
           <strong className="ib-stat-value ib-mono">{failedCount}</strong>
-          <span className="ib-stat-tag ib-stat-tag--error">
-            {formatPct(failedCount, totalCount)} failure rate
-          </span>
+          <Badge variant="error">{formatPct(failedCount, totalCount)} failure rate</Badge>
         </div>
       </section>
 
@@ -530,92 +543,95 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
           />
         ) : (
           <div className="ib-table-scroll">
-            <table className="ib-data-table">
-              <thead>
-                <tr>
-                  <th scope="col">Student</th>
-                  <th scope="col">Registration #</th>
-                  <th scope="col">Specialty</th>
-                  <th scope="col">Level</th>
-                  <th scope="col">Email Status</th>
-                  <th scope="col">Submitted (Africa/Algiers)</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table className="ib-data-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Student</TableHead>
+                  <TableHead scope="col">Registration #</TableHead>
+                  <TableHead scope="col">Specialty</TableHead>
+                  <TableHead scope="col">Level</TableHead>
+                  <TableHead scope="col">Email Status</TableHead>
+                  <TableHead scope="col">Submitted (Africa/Algiers)</TableHead>
+                  <TableHead scope="col">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {items.map((row) => {
                   const isNew = highlightedIds.has(row.id)
                   return (
-                    <tr
+                    <TableRow
                       key={row.id}
                       className={`ib-table-row ${isNew ? 'ib-table-row--new' : ''}`.trim()}
                       onClick={() => handleOpenDetail(row.id)}
                     >
-                      <td data-label="Student">
+                      <TableCell data-label="Student">
                         <div>
                           <div className="ib-cell-name">
                             <span>{row.full_name}</span>
-                            {isNew && <span className="ib-badge-new">NEW</span>}
+                            {isNew && <Badge variant="accent">NEW</Badge>}
                           </div>
                           <div className="ib-hint">{row.email}</div>
                         </div>
-                      </td>
-                      <td data-label="Registration #" className="ib-mono">
+                      </TableCell>
+                      <TableCell data-label="Registration #" className="ib-mono">
                         {row.registration_number}
-                      </td>
-                      <td data-label="Specialty">
+                      </TableCell>
+                      <TableCell data-label="Specialty">
                         {SPECIALTY_LABELS[row.specialty] || row.specialty}
-                      </td>
-                      <td data-label="Level">{row.level}</td>
-                      <td data-label="Email Status">
-                        <span className={`ib-status-pill ib-status-pill--${row.email_status}`}>
+                      </TableCell>
+                      <TableCell data-label="Level">{row.level}</TableCell>
+                      <TableCell data-label="Email Status">
+                        <Badge variant={statusBadgeVariant(row.email_status)}>
                           {row.email_status}
-                        </span>
-                      </td>
-                      <td data-label="Submitted">
+                        </Badge>
+                      </TableCell>
+                      <TableCell data-label="Submitted">
                         {formatAlgiersDateTime(row.created_at, { tzLabel: 'Africa/Algiers' })}
-                      </td>
-                      <td data-label="Action">
-                        <button
+                      </TableCell>
+                      <TableCell data-label="Action">
+                        <Button
                           type="button"
-                          className="ib-btn ib-btn--ghost ib-btn--sm"
+                          variant="ghost"
+                          size="sm"
                           onClick={(e) => {
                             e.stopPropagation()
                             handleOpenDetail(row.id)
                           }}
                         >
                           Details
-                        </button>
-                      </td>
-                    </tr>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
 
         {totalPages > 1 && (
           <nav className="ib-pagination" aria-label="Pagination">
-            <button
+            <Button
               type="button"
-              className="ib-btn ib-btn--ghost ib-btn--sm"
+              variant="ghost"
+              size="sm"
               disabled={page <= 1 || isFetching}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
               Previous
-            </button>
+            </Button>
             <span className="ib-hint">
               Page {page} of {totalPages} ({total} total)
             </span>
-            <button
+            <Button
               type="button"
-              className="ib-btn ib-btn--ghost ib-btn--sm"
+              variant="ghost"
+              size="sm"
               disabled={page >= totalPages || isFetching}
               onClick={() => setPage((p) => p + 1)}
             >
               Next
-            </button>
+            </Button>
           </nav>
         )}
       </Card>
