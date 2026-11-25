@@ -23,9 +23,11 @@ import { ApiError, api } from '../lib/api.js'
 import { formatAlgiersDateTime } from '../lib/time.js'
 import {
   EVENT_INFO,
-  LEVEL_OPTIONS,
   SPECIALTY_LABELS,
   SPECIALTY_OPTIONS,
+  TRACK_OPTIONS,
+  formatLevel,
+  getLevelOptionsForTrack,
   validateAttendanceForm,
 } from '../lib/validation.js'
 
@@ -33,6 +35,7 @@ const INITIAL_FORM = {
   full_name: '',
   registration_number: '',
   specialty: '',
+  track: '',
   level: '',
   email: '',
 }
@@ -63,6 +66,47 @@ export function PublicAttendancePage() {
       if (statusBanner) {
         setStatusBanner(null)
       }
+    }
+  }
+
+  function handleSpecialtyChange(event) {
+    const value = event.target.value
+    const nextTrack = value === 'INFORMATIQUE' || !value ? '' : 'LMD'
+    setForm((prev) => ({
+      ...prev,
+      specialty: value,
+      track: nextTrack,
+      level: '',
+    }))
+    setFieldErrors((prev) => {
+      if (!prev.specialty && !prev.track && !prev.level) return prev
+      const next = { ...prev }
+      delete next.specialty
+      delete next.track
+      delete next.level
+      return next
+    })
+    if (statusBanner) {
+      setStatusBanner(null)
+    }
+  }
+
+  function handleTrackChange(event) {
+    const value = event.target.value
+    setForm((prev) => ({
+      ...prev,
+      track: value,
+      level: '',
+    }))
+    setFieldErrors((prev) => {
+      if (!prev.track && !prev.level) return prev
+      const next = { ...prev }
+      delete next.track
+      delete next.level
+      return next
+    })
+    if (statusBanner) {
+      setStatusBanner(null)
     }
   }
 
@@ -199,9 +243,16 @@ export function PublicAttendancePage() {
               <div className="ib-summary-row">
                 <dt>
                   <GraduationIcon size={15} />
+                  <span>Program</span>
+                </dt>
+                <dd>{submitted.track || 'LMD'}</dd>
+              </div>
+              <div className="ib-summary-row">
+                <dt>
+                  <GraduationIcon size={15} />
                   <span>Level</span>
                 </dt>
-                <dd>{submitted.level}</dd>
+                <dd>{formatLevel(submitted.track || 'LMD', submitted.level)}</dd>
               </div>
               <div className="ib-summary-row">
                 <dt>
@@ -354,7 +405,7 @@ export function PublicAttendancePage() {
               label="Specialty"
               name="specialty"
               value={form.specialty}
-              onChange={handleFieldChange('specialty')}
+              onChange={handleSpecialtyChange}
               options={SPECIALTY_OPTIONS}
               placeholder="Choose your specialty"
               icon={<GraduationIcon size={17} />}
@@ -363,12 +414,25 @@ export function PublicAttendancePage() {
               required
             />
 
+            {form.specialty === 'INFORMATIQUE' && (
+              <ChoiceGroup
+                legend="Program"
+                name="track"
+                value={form.track}
+                onChange={handleTrackChange}
+                options={TRACK_OPTIONS}
+                error={fieldErrors.track}
+                disabled={isSubmitting}
+                required
+              />
+            )}
+
             <ChoiceGroup
               legend="Academic Level"
               name="level"
               value={form.level}
               onChange={handleFieldChange('level')}
-              options={LEVEL_OPTIONS}
+              options={getLevelOptionsForTrack(form.track)}
               error={fieldErrors.level}
               disabled={isSubmitting}
               required

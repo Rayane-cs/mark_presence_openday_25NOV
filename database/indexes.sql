@@ -7,6 +7,7 @@
 -- Admin search, filtering, and newest-first listing on attendances
 CREATE INDEX idx_attendances_full_name ON attendances (full_name);
 CREATE INDEX idx_attendances_specialty ON attendances (specialty);
+CREATE INDEX idx_attendances_track ON attendances (track);
 CREATE INDEX idx_attendances_level ON attendances (level);
 CREATE INDEX idx_attendances_created_at_desc ON attendances (created_at DESC);
 CREATE INDEX idx_attendances_email_status ON attendances (email_status);

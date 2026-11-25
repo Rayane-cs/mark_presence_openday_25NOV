@@ -607,7 +607,7 @@
 
 .ib-choice-group {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--ib-choice-cols, 5), minmax(0, 1fr));
   gap: var(--space-2);
 }
 
@@ -1394,10 +1394,11 @@
 /* Vertical Gradient Bar Chart */
 .ib-vbar-chart {
   height: 196px;
+  min-width: 100%;
   padding-top: var(--space-3);
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(var(--ib-bar-cols, 8), minmax(2.5rem, 1fr));
+  gap: var(--space-2);
   align-items: end;
   background-image: repeating-linear-gradient(
     to bottom,
@@ -1490,7 +1491,7 @@
 
 .ib-filter-bar {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr;
+  grid-template-columns: 2fr repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
   margin-bottom: var(--space-4);
 }

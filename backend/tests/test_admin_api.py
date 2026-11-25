@@ -87,7 +87,8 @@ def _seed_sample_data(session_factory):
                 full_name="=CMD|'/C calc'!A0",
                 registration_number="2025/INF-004",
                 specialty="INFORMATIQUE",
-                level="L3",
+                track="ING",
+                level="Y1",
                 email="csv@example.com",
                 email_status="sent",
                 email_sent_at=base_time + timedelta(minutes=31),
@@ -172,9 +173,13 @@ def test_list_attendances_search_escape_filters_sort_pagination_and_since(tmp_pa
     capped = client.get("/api/admin/attendances?page_size=500")
     assert capped.get_json()["page_size"] == 100
 
-    # UI specialty alias + level filter
+    # UI specialty alias + track + level filters
     filtered = client.get("/api/admin/attendances?specialty=cs&level=l3")
-    assert filtered.get_json()["total"] == 2
+    assert filtered.get_json()["total"] == 1
+    ing_filtered = client.get("/api/admin/attendances?track=ing")
+    assert ing_filtered.get_json()["total"] == 1
+    assert ing_filtered.get_json()["items"][0]["track"] == "ING"
+    assert ing_filtered.get_json()["items"][0]["level"] == "Y1"
 
     # LIKE wildcard escaping: '%' and '_' match literal characters only, not all rows.
     pct_search = client.get("/api/admin/attendances?q=%25")
@@ -200,6 +205,7 @@ def test_list_attendances_search_escape_filters_sort_pagination_and_since(tmp_pa
 
     # Invalid query parameters return 422
     assert client.get("/api/admin/attendances?specialty=BAD").status_code == 422
+    assert client.get("/api/admin/attendances?track=BAD").status_code == 422
     assert client.get("/api/admin/attendances?since=not-a-date").status_code == 422
     assert client.get("/api/admin/attendances?page=0").status_code == 422
 
@@ -214,10 +220,23 @@ def test_stats_and_detail_endpoints_and_no_sensitive_leaks(tmp_path):
     s = stats.get_json()
     assert s["total"] == 4
     assert s["by_specialty"] == {"INFORMATIQUE": 2, "MATH": 1, "PHYS": 1, "CHIM": 0}
-    assert s["by_level"] == {"L1": 0, "L2": 1, "L3": 2, "M1": 1, "M2": 0}
-    assert s["matrix"]["INFORMATIQUE"]["L3"] == 2
+    assert s["by_track"] == {"LMD": 3, "ING": 1}
+    assert s["by_level"] == {
+        "L1": 0,
+        "L2": 1,
+        "L3": 1,
+        "M1": 1,
+        "M2": 0,
+        "Y1": 1,
+        "Y2": 0,
+        "Y3": 0,
+    }
+    assert s["matrix"]["INFORMATIQUE"]["L3"] == 1
+    assert s["matrix"]["INFORMATIQUE"]["Y1"] == 1
     assert s["matrix"]["MATH"]["M1"] == 1
     assert s["matrix"]["PHYS"]["L2"] == 1
+    assert s["by_specialty_track_level"]["INFORMATIQUE"]["LMD"]["L3"] == 1
+    assert s["by_specialty_track_level"]["INFORMATIQUE"]["ING"]["Y1"] == 1
     assert s["by_email_status"] == {"pending": 1, "sending": 0, "sent": 2, "failed": 1}
     assert s["latest_created_at"] == "2026-11-25T09:30:00Z"
 
@@ -225,6 +244,7 @@ def test_stats_and_detail_endpoints_and_no_sensitive_leaks(tmp_path):
     assert detail.status_code == 200
     d = detail.get_json()
     assert d["attendance"]["registration_number"] == "2025/MATH-002"
+    assert d["attendance"]["track"] == "LMD"
     assert len(d["email_logs"]) == 1
     assert d["email_logs"][0]["status"] == "failed"
     assert d["email_logs"][0]["error_message"] == "SMTP timeout"
@@ -282,24 +302,38 @@ def test_csv_export_bom_injection_protection_filters_and_timezones(tmp_path):
     decoded = res.data.decode("utf-8-sig")
     rows = list(csv.reader(io.StringIO(decoded)))
     header = rows[0]
+    assert "Program" in header
+    assert "level_label" in header
     assert "created_at_utc" in header
     assert "created_at_algiers" in header
 
+    col = {name: idx for idx, name in enumerate(header)}
     # Row 1: 09:00:00Z -> 10:00:00 Africa/Algiers (UTC+1)
-    assert rows[1][1] == "Amine Benali"
-    assert rows[1][8] == "2026-11-25T09:00:00Z"
-    assert rows[1][9] == "2026-11-25 10:00:00"
+    assert rows[1][col["full_name"]] == "Amine Benali"
+    assert rows[1][col["Program"]] == "LMD"
+    assert rows[1][col["level_label"]] == "L3"
+    assert rows[1][col["created_at_utc"]] == "2026-11-25T09:00:00Z"
+    assert rows[1][col["created_at_algiers"]] == "2026-11-25 10:00:00"
+
+    ing_row = next(r for r in rows[1:] if r[col["registration_number"]] == "2025/INF-004")
+    assert ing_row[col["Program"]] == "ING"
+    assert ing_row[col["level"]] == "Y1"
+    assert ing_row[col["level_label"]] == "1st year"
 
     # CSV injection neutralization
-    exported_names = {r[2]: r[1] for r in rows[1:]}
+    exported_names = {r[col["registration_number"]]: r[col["full_name"]] for r in rows[1:]}
     assert exported_names["2025/INF-004"] == "'=CMD|'/C calc'!A0"
     assert exported_names["2025/CHIM-005"] == "'+1+1"
     assert exported_names["2025/CHIM-006"] == "'@SUM(A1:A2)"
 
-    # Export honors filters
+    # Export honors filters (including track)
     filtered_csv = client.get("/api/admin/export.csv?specialty=CHIM")
     filtered_rows = list(csv.reader(io.StringIO(filtered_csv.data.decode("utf-8-sig"))))
     assert len(filtered_rows) == 3  # header + 2 CHIM rows
+
+    ing_csv = client.get("/api/admin/export.csv?track=ING")
+    ing_rows = list(csv.reader(io.StringIO(ing_csv.data.decode("utf-8-sig"))))
+    assert len(ing_rows) == 2  # header + 1 ING row
 
 
 def test_admin_retry_emails_csrf_and_retries_failed_and_pending(tmp_path, monkeypatch):

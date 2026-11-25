@@ -15,10 +15,42 @@ export const SPECIALTY_LABELS = Object.fromEntries(
   SPECIALTY_OPTIONS.map((opt) => [opt.value, opt.label]),
 )
 
-export const LEVEL_OPTIONS = ['L1', 'L2', 'L3', 'M1', 'M2'].map((v) => ({
+export const TRACK_OPTIONS = [
+  { value: 'LMD', label: 'LMD' },
+  { value: 'ING', label: 'ING' },
+]
+
+export const LMD_LEVEL_OPTIONS = ['L1', 'L2', 'L3', 'M1', 'M2'].map((v) => ({
   value: v,
   label: v,
 }))
+
+export const ING_LEVEL_OPTIONS = [
+  { value: 'Y1', label: '1st year' },
+  { value: 'Y2', label: '2nd year' },
+  { value: 'Y3', label: '3rd year' },
+]
+
+export const LEVEL_OPTIONS = LMD_LEVEL_OPTIONS
+
+export const ALL_LEVEL_OPTIONS = [...LMD_LEVEL_OPTIONS, ...ING_LEVEL_OPTIONS]
+
+const ING_LEVEL_LABELS = Object.fromEntries(
+  ING_LEVEL_OPTIONS.map((opt) => [opt.value, opt.label]),
+)
+
+export function getLevelOptionsForTrack(track) {
+  return track === 'ING' ? ING_LEVEL_OPTIONS : LMD_LEVEL_OPTIONS
+}
+
+export function formatLevel(track, level) {
+  const code = typeof level === 'string' ? level.trim().toUpperCase() : ''
+  if (!code) return ''
+  if (track === 'ING' || ING_LEVEL_LABELS[code]) {
+    return ING_LEVEL_LABELS[code] || code
+  }
+  return code
+}
 
 const SPECIALTY_ALIAS_MAP = {
   INFORMATIQUE: 'INFORMATIQUE',
@@ -29,7 +61,23 @@ const SPECIALTY_ALIAS_MAP = {
   CHIMIC: 'CHIM',
 }
 
-const VALID_LEVELS = new Set(['L1', 'L2', 'L3', 'M1', 'M2'])
+const VALID_TRACKS = new Set(['LMD', 'ING'])
+const LMD_LEVEL_SET = new Set(LMD_LEVEL_OPTIONS.map((o) => o.value))
+const ING_LEVEL_SET = new Set(ING_LEVEL_OPTIONS.map((o) => o.value))
+const LEVEL_ALIAS_MAP = {
+  L1: 'L1',
+  L2: 'L2',
+  L3: 'L3',
+  M1: 'M1',
+  M2: 'M2',
+  Y1: 'Y1',
+  Y2: 'Y2',
+  Y3: 'Y3',
+  '1ST YEAR': 'Y1',
+  '2ND YEAR': 'Y2',
+  '3RD YEAR': 'Y3',
+}
+
 const CONTROL_CHARS_RE = /[\x00-\x1f\x7f]/
 const FULL_NAME_CHARS_RE = /^[\p{L} '-]+$/u
 const REG_NUMBER_RE = /^[A-Z0-9/-]{4,30}$/
@@ -80,11 +128,43 @@ export function validateAttendanceForm(raw) {
     cleaned.specialty = canonicalSpec
   }
 
-  const rawLevel = typeof raw.level === 'string' ? raw.level.trim().toUpperCase() : ''
-  if (!VALID_LEVELS.has(rawLevel)) {
-    errors.level = 'Please select your academic level.'
+  let canonicalTrack = ''
+  if (raw.track === undefined || raw.track === null) {
+    canonicalTrack = 'LMD'
+  } else if (typeof raw.track === 'string') {
+    const normalizedTrack = raw.track.trim().toUpperCase()
+    if (!normalizedTrack) {
+      if (canonicalSpec === 'INFORMATIQUE') {
+        errors.track = 'Please select your program.'
+      } else if (canonicalSpec) {
+        canonicalTrack = 'LMD'
+      }
+    } else if (!VALID_TRACKS.has(normalizedTrack)) {
+      errors.track = 'Please select a valid program.'
+    } else if (normalizedTrack === 'ING' && canonicalSpec && canonicalSpec !== 'INFORMATIQUE') {
+      errors.track = 'ING program is only available for Informatique.'
+    } else {
+      canonicalTrack = normalizedTrack
+    }
   } else {
-    cleaned.level = rawLevel
+    errors.track = 'Please select a valid program.'
+  }
+  if (!errors.track && canonicalTrack) {
+    cleaned.track = canonicalTrack
+  }
+
+  const rawLevel =
+    typeof raw.level === 'string' ? raw.level.trim().toUpperCase().replace(/ {2,}/g, ' ') : ''
+  const canonicalLevel = LEVEL_ALIAS_MAP[rawLevel]
+  const activeTrack = canonicalTrack || 'LMD'
+  const allowedLevels = activeTrack === 'ING' ? ING_LEVEL_SET : LMD_LEVEL_SET
+  if (!canonicalLevel || !allowedLevels.has(canonicalLevel)) {
+    errors.level =
+      activeTrack === 'ING'
+        ? 'Please select your ING year level.'
+        : 'Please select your academic level.'
+  } else {
+    cleaned.level = canonicalLevel
   }
 
   const rawEmail = typeof raw.email === 'string' ? raw.email : ''

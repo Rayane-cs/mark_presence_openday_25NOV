@@ -30,6 +30,7 @@ def test_valid_payload_and_normalizations():
         "full_name": "Élodie Château-Lévêque d'Artagnan",
         "registration_number": "2025/INF-042",
         "specialty": "INFORMATIQUE",
+        "track": "LMD",
         "level": "M1",
         "email": "student.name+openday@usthb.dz",
     }
@@ -74,7 +75,56 @@ def test_specialty_aliases_and_canonical_values(raw_specialty, expected):
 def test_valid_levels(level):
     cleaned, errors = validate_attendance_payload(_valid_payload(level=level))
     assert errors == {}
+    assert cleaned["track"] == "LMD"
     assert cleaned["level"] == level.upper()
+
+
+@pytest.mark.parametrize(
+    ("raw_level", "expected"),
+    [
+        ("Y1", "Y1"),
+        ("y2", "Y2"),
+        ("Y3", "Y3"),
+        ("1st year", "Y1"),
+        ("2nd year", "Y2"),
+        ("3rd year", "Y3"),
+    ],
+)
+def test_valid_ing_levels_for_informatique(raw_level, expected):
+    cleaned, errors = validate_attendance_payload(
+        _valid_payload(specialty="INFORMATIQUE", track="ing", level=raw_level)
+    )
+    assert errors == {}
+    assert cleaned["track"] == "ING"
+    assert cleaned["level"] == expected
+
+
+@pytest.mark.parametrize("specialty", ["MATH", "PHYS", "CHIM"])
+def test_rejects_ing_track_for_non_informatique(specialty):
+    cleaned, errors = validate_attendance_payload(
+        _valid_payload(specialty=specialty, track="ING", level="Y1")
+    )
+    assert cleaned is None
+    assert "track" in errors
+
+
+@pytest.mark.parametrize("bad_level", ["L1", "L2", "L3", "M1", "M2"])
+def test_rejects_lmd_levels_for_ing_track(bad_level):
+    cleaned, errors = validate_attendance_payload(
+        _valid_payload(specialty="INFORMATIQUE", track="ING", level=bad_level)
+    )
+    assert cleaned is None
+    assert "level" in errors
+
+
+@pytest.mark.parametrize("bad_level", ["Y1", "Y2", "Y3"])
+def test_rejects_ing_levels_for_lmd_or_missing_track(bad_level):
+    for extra in ({}, {"track": "LMD"}):
+        cleaned, errors = validate_attendance_payload(
+            _valid_payload(specialty="INFORMATIQUE", level=bad_level, **extra)
+        )
+        assert cleaned is None
+        assert "level" in errors
 
 
 def test_rejects_unknown_fields_and_missing_fields():

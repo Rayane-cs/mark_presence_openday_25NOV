@@ -59,6 +59,7 @@ def test_successful_insert_uses_db_default_and_triggers_post_commit_hook(tmp_pat
         "full_name",
         "registration_number",
         "specialty",
+        "track",
         "level",
         "email",
         "created_at",
@@ -68,6 +69,7 @@ def test_successful_insert_uses_db_default_and_triggers_post_commit_hook(tmp_pat
     assert body["full_name"] == "Amine Benali"
     assert body["registration_number"] == "2025/INF-007"
     assert body["specialty"] == "INFORMATIQUE"
+    assert body["track"] == "LMD"
     assert body["level"] == "L3"
     assert body["email"] == "amine.benali@example.com"
     assert body["email_status"] == "pending"
@@ -243,4 +245,80 @@ def test_missing_gmail_config_skips_email_logs_warning_and_keeps_pending(tmp_pat
         session.commit()
         session.refresh(row)
         assert row.email_status == "sending"
+
+
+def test_ing_track_persistence_and_cross_field_validation(tmp_path, monkeypatch):
+    app, session_factory = _make_test_app(tmp_path)
+    monkeypatch.setattr(email_service, "trigger_confirmation_email", lambda *_: None)
+    client = app.test_client()
+
+    ok = client.post(
+        "/api/attendance",
+        json=_sample_payload(
+            registration_number="2025/ING-001",
+            specialty="INFORMATIQUE",
+            track="ING",
+            level="Y2",
+        ),
+    )
+    assert ok.status_code == 201
+    assert ok.get_json()["track"] == "ING"
+    assert ok.get_json()["level"] == "Y2"
+
+    # Invalid combinations rejected with 422
+    assert (
+        client.post(
+            "/api/attendance",
+            json=_sample_payload(
+                registration_number="2025/ING-002",
+                specialty="MATH",
+                track="ING",
+                level="Y1",
+            ),
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/attendance",
+            json=_sample_payload(
+                registration_number="2025/ING-003",
+                specialty="INFORMATIQUE",
+                track="ING",
+                level="L2",
+            ),
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/attendance",
+            json=_sample_payload(
+                registration_number="2025/LMD-004",
+                specialty="INFORMATIQUE",
+                track="LMD",
+                level="Y1",
+            ),
+        ).status_code
+        == 422
+    )
+    # Missing track defaults to LMD and rejects Y1
+    assert (
+        client.post(
+            "/api/attendance",
+            json=_sample_payload(
+                registration_number="2025/LMD-005",
+                specialty="INFORMATIQUE",
+                level="Y1",
+            ),
+        ).status_code
+        == 422
+    )
+
+    with session_factory() as session:
+        rows = session.scalars(select(Attendance)).all()
+        assert len(rows) == 1
+        assert rows[0].track == "ING"
+        assert rows[0].level == "Y2"
+
 

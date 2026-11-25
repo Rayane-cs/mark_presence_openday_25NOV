@@ -26,6 +26,7 @@ function fillValidForm() {
   })
   fireEvent.click(screen.getByLabelText(/Specialty/i))
   fireEvent.click(screen.getByRole('option', { name: 'Informatique (CS)' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'LMD' }))
   fireEvent.click(screen.getByRole('radio', { name: 'L3' }))
   fireEvent.change(screen.getByLabelText(/Email Address/i), {
     target: { value: 'Amine@Example.COM' },
@@ -46,9 +47,46 @@ describe('AttendanceForm validation and normalization', () => {
       full_name: 'محمد أمين',
       registration_number: '2025/123',
       specialty: 'INFORMATIQUE',
+      track: 'LMD',
       level: 'M1',
       email: 'student@usthb.dz',
     })
+  })
+
+  it('validates ING program track cross-field rules', () => {
+    const okIng = validateAttendanceForm({
+      full_name: 'Amine Benali',
+      registration_number: '2025/ING-001',
+      specialty: 'INFORMATIQUE',
+      track: 'ING',
+      level: 'Y2',
+      email: 'amine@example.com',
+    })
+    expect(okIng.errors).toEqual({})
+    expect(okIng.cleaned.track).toBe('ING')
+    expect(okIng.cleaned.level).toBe('Y2')
+
+    const badSpec = validateAttendanceForm({
+      full_name: 'Amine Benali',
+      registration_number: '2025/ING-001',
+      specialty: 'MATH',
+      track: 'ING',
+      level: 'Y1',
+      email: 'amine@example.com',
+    })
+    expect(badSpec.cleaned).toBeNull()
+    expect(badSpec.errors.track).toMatch(/Informatique/i)
+
+    const badIngLevel = validateAttendanceForm({
+      full_name: 'Amine Benali',
+      registration_number: '2025/ING-001',
+      specialty: 'INFORMATIQUE',
+      track: 'ING',
+      level: 'L2',
+      email: 'amine@example.com',
+    })
+    expect(badIngLevel.cleaned).toBeNull()
+    expect(badIngLevel.errors.level).toBeTruthy()
   })
 
   it('shows accessible inline validation errors and skips fetch on invalid submit', () => {
@@ -210,5 +248,91 @@ describe('AttendanceForm submission states', () => {
     expect(screen.getByText('Sara Khelifi')).toBeInTheDocument()
     expect(screen.getByText('2025/MATH-012')).toBeInTheDocument()
     expect(screen.getByText('Math')).toBeInTheDocument()
+  })
+
+  it('switches level options by program track, clears level on change, and submits ING payload', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      headers: { get: () => 'application/json' },
+      json: async () => ({
+        full_name: 'Yasmine Khelifi',
+        registration_number: '2025/ING-042',
+        specialty: 'INFORMATIQUE',
+        track: 'ING',
+        level: 'Y2',
+        email: 'yasmine@example.com',
+        created_at: '2026-11-25T10:00:00Z',
+        email_status: 'sent',
+      }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderFormPage()
+
+    // Program selector hidden initially
+    expect(screen.queryByRole('group', { name: /Program/i })).toBeNull()
+
+    // Choosing Math keeps Program hidden
+    fireEvent.click(screen.getByLabelText(/Specialty/i))
+    fireEvent.click(screen.getByRole('option', { name: 'Math' }))
+    expect(screen.queryByRole('group', { name: /Program/i })).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'L2' }))
+    expect(screen.getByRole('radio', { name: 'L2' })).toBeChecked()
+
+    // Switching to Informatique clears level and reveals Program with no default selection
+    fireEvent.click(screen.getByLabelText(/Specialty/i))
+    fireEvent.click(screen.getByRole('option', { name: 'Informatique (CS)' }))
+    expect(screen.getByRole('group', { name: /Program/i })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'LMD' })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: 'ING' })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: 'L2' })).not.toBeChecked()
+
+    // Select LMD without picking a level, trigger level error, then switch to ING -> clears error & swaps to 1st..3rd year
+    fireEvent.click(screen.getByRole('radio', { name: 'LMD' }))
+    fireEvent.click(screen.getByRole('button', { name: /Mark My Presence/i }))
+    expect(screen.getByText(/Please select your academic level/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'ING' }))
+    expect(screen.queryByText(/Please select your academic level/i)).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'L3' })).toBeNull()
+    const y1 = screen.getByRole('radio', { name: '1st year' })
+    const y2 = screen.getByRole('radio', { name: '2nd year' })
+    const y3 = screen.getByRole('radio', { name: '3rd year' })
+    expect(y1).not.toBeChecked()
+    expect(y2).not.toBeChecked()
+    expect(y3).not.toBeChecked()
+
+    // Switch back to LMD -> clears any ING level
+    fireEvent.click(y2)
+    expect(y2).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: 'LMD' }))
+    expect(screen.getByRole('radio', { name: 'L1' })).not.toBeChecked()
+    expect(screen.queryByRole('radio', { name: '2nd year' })).toBeNull()
+
+    // Select ING + 2nd year and submit
+    fireEvent.click(screen.getByRole('radio', { name: 'ING' }))
+    fireEvent.click(screen.getByRole('radio', { name: '2nd year' }))
+    fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Yasmine Khelifi' } })
+    fireEvent.change(screen.getByLabelText(/Registration Number/i), {
+      target: { value: '2025/ING-042' },
+    })
+    fireEvent.change(screen.getByLabelText(/Email Address/i), {
+      target: { value: 'yasmine@example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Mark My Presence/i }))
+
+    expect(await screen.findByRole('heading', { name: "You're marked present!" })).toBeInTheDocument()
+    const [, reqInit] = fetchMock.mock.calls[0]
+    expect(JSON.parse(reqInit.body)).toEqual({
+      full_name: 'Yasmine Khelifi',
+      registration_number: '2025/ING-042',
+      specialty: 'INFORMATIQUE',
+      track: 'ING',
+      level: 'Y2',
+      email: 'yasmine@example.com',
+    })
+    expect(screen.getByText('ING')).toBeInTheDocument()
+    expect(screen.getByText('2nd year')).toBeInTheDocument()
   })
 })

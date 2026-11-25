@@ -32,7 +32,13 @@ import {
 } from './Icons.jsx'
 import { ApiError, api, downloadFile } from '../lib/api.js'
 import { formatAlgiersDateTime } from '../lib/time.js'
-import { LEVEL_OPTIONS, SPECIALTY_LABELS, SPECIALTY_OPTIONS } from '../lib/validation.js'
+import {
+  ALL_LEVEL_OPTIONS,
+  SPECIALTY_LABELS,
+  SPECIALTY_OPTIONS,
+  TRACK_OPTIONS,
+  formatLevel,
+} from '../lib/validation.js'
 
 const POLL_INTERVAL_MS = 7000
 const NEW_HIGHLIGHT_MS = 6000
@@ -58,6 +64,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
   const [searchInput, setSearchInput] = useState('')
   const [debouncedQ, setDebouncedQ] = useState('')
   const [specialty, setSpecialty] = useState('')
+  const [track, setTrack] = useState('')
   const [level, setLevel] = useState('')
   const [sort, setSort] = useState('desc')
   const [page, setPage] = useState(1)
@@ -112,13 +119,14 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
     return () => clearTimeout(timer)
   }, [searchInput])
 
-  const queryKey = `${debouncedQ}|${specialty}|${level}|${sort}|${page}|${pageSize}`
+  const queryKey = `${debouncedQ}|${specialty}|${track}|${level}|${sort}|${page}|${pageSize}`
 
   const buildQueryString = useCallback(
     (includePagination) => {
       const params = new URLSearchParams()
       if (debouncedQ) params.set('q', debouncedQ)
       if (specialty) params.set('specialty', specialty)
+      if (track) params.set('track', track)
       if (level) params.set('level', level)
       params.set('sort', sort)
       if (includePagination) {
@@ -127,7 +135,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
       }
       return params.toString()
     },
-    [debouncedQ, specialty, level, sort, page, pageSize],
+    [debouncedQ, specialty, track, level, sort, page, pageSize],
   )
 
   const markNewRows = useCallback((incomingItems, currentKey) => {
@@ -503,6 +511,18 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
             native
           />
           <SelectField
+            label="Program"
+            name="filter_track"
+            value={track}
+            onChange={(e) => {
+              setTrack(e.target.value)
+              setPage(1)
+            }}
+            options={TRACK_OPTIONS}
+            placeholder="All programs"
+            native
+          />
+          <SelectField
             label="Level"
             name="filter_level"
             value={level}
@@ -510,7 +530,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
               setLevel(e.target.value)
               setPage(1)
             }}
-            options={LEVEL_OPTIONS}
+            options={ALL_LEVEL_OPTIONS}
             placeholder="All levels"
             native
           />
@@ -536,7 +556,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
           <EmptyState
             title="No attendance records found"
             description={
-              debouncedQ || specialty || level
+              debouncedQ || specialty || track || level
                 ? 'Try clearing or adjusting your search and filters.'
                 : 'Submissions from the open day check-in form will appear here automatically.'
             }
@@ -549,6 +569,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
                   <TableHead scope="col">Student</TableHead>
                   <TableHead scope="col">Registration #</TableHead>
                   <TableHead scope="col">Specialty</TableHead>
+                  <TableHead scope="col">Program</TableHead>
                   <TableHead scope="col">Level</TableHead>
                   <TableHead scope="col">Email Status</TableHead>
                   <TableHead scope="col">Submitted (Africa/Algiers)</TableHead>
@@ -579,7 +600,8 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
                       <TableCell data-label="Specialty">
                         {SPECIALTY_LABELS[row.specialty] || row.specialty}
                       </TableCell>
-                      <TableCell data-label="Level">{row.level}</TableCell>
+                      <TableCell data-label="Program">{row.track || 'LMD'}</TableCell>
+                      <TableCell data-label="Level">{formatLevel(row.track, row.level)}</TableCell>
                       <TableCell data-label="Email Status">
                         <Badge variant={statusBadgeVariant(row.email_status)}>
                           {row.email_status}

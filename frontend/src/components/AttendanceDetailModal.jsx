@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog.jsx'
 import { formatAlgiersDateTime } from '../lib/time.js'
-import { SPECIALTY_LABELS } from '../lib/validation.js'
+import { SPECIALTY_LABELS, formatLevel } from '../lib/validation.js'
 import { Alert, Loader } from './index.js'
 import { CloseIcon } from './Icons.jsx'
 
@@ -77,8 +77,12 @@ export function AttendanceDetailModal({
                   <dd>{SPECIALTY_LABELS[student.specialty] || student.specialty}</dd>
                 </div>
                 <div className="ib-summary-row">
+                  <dt>Program</dt>
+                  <dd>{student.track || 'LMD'}</dd>
+                </div>
+                <div className="ib-summary-row">
                   <dt>Level</dt>
-                  <dd>{student.level}</dd>
+                  <dd>{formatLevel(student.track, student.level)}</dd>
                 </div>
                 <div className="ib-summary-row">
                   <dt>Email</dt>

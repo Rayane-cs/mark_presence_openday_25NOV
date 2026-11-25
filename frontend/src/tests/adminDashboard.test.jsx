@@ -14,16 +14,26 @@ function jsonResponse(data, { ok = true, status = 200, headers = {} } = {}) {
 }
 
 const SAMPLE_STATS = {
-  total: 2,
-  by_specialty: { INFORMATIQUE: 1, MATH: 1, PHYS: 0, CHIM: 0 },
-  by_level: { L1: 0, L2: 0, L3: 1, M1: 1, M2: 0 },
+  total: 3,
+  by_specialty: { INFORMATIQUE: 2, MATH: 1, PHYS: 0, CHIM: 0 },
+  by_track: { LMD: 2, ING: 1 },
+  by_level: { L1: 0, L2: 0, L3: 1, M1: 1, M2: 0, Y1: 0, Y2: 1, Y3: 0 },
   matrix: {
-    INFORMATIQUE: { L1: 0, L2: 0, L3: 1, M1: 0, M2: 0 },
-    MATH: { L1: 0, L2: 0, L3: 0, M1: 1, M2: 0 },
-    PHYS: { L1: 0, L2: 0, L3: 0, M1: 0, M2: 0 },
-    CHIM: { L1: 0, L2: 0, L3: 0, M1: 0, M2: 0 },
+    INFORMATIQUE: { L1: 0, L2: 0, L3: 1, M1: 0, M2: 0, Y1: 0, Y2: 1, Y3: 0 },
+    MATH: { L1: 0, L2: 0, L3: 0, M1: 1, M2: 0, Y1: 0, Y2: 0, Y3: 0 },
+    PHYS: { L1: 0, L2: 0, L3: 0, M1: 0, M2: 0, Y1: 0, Y2: 0, Y3: 0 },
+    CHIM: { L1: 0, L2: 0, L3: 0, M1: 0, M2: 0, Y1: 0, Y2: 0, Y3: 0 },
   },
-  by_email_status: { pending: 0, sending: 0, sent: 1, failed: 1 },
+  by_specialty_track_level: {
+    INFORMATIQUE: {
+      LMD: { L1: 0, L2: 0, L3: 1, M1: 0, M2: 0 },
+      ING: { Y1: 0, Y2: 1, Y3: 0 },
+    },
+    MATH: { LMD: { L1: 0, L2: 0, L3: 0, M1: 1, M2: 0 } },
+    PHYS: { LMD: { L1: 0, L2: 0, L3: 0, M1: 0, M2: 0 } },
+    CHIM: { LMD: { L1: 0, L2: 0, L3: 0, M1: 0, M2: 0 } },
+  },
+  by_email_status: { pending: 0, sending: 0, sent: 2, failed: 1 },
 }
 
 const ROW_1 = {
@@ -31,6 +41,7 @@ const ROW_1 = {
   full_name: 'Amine Benali',
   registration_number: '2025/INF-001',
   specialty: 'INFORMATIQUE',
+  track: 'LMD',
   level: 'L3',
   email: 'amine@example.com',
   email_status: 'sent',
@@ -43,11 +54,25 @@ const ROW_2 = {
   full_name: 'Sara Khelifi',
   registration_number: '2025/MATH-002',
   specialty: 'MATH',
+  track: 'LMD',
   level: 'M1',
   email: 'sara@example.com',
   email_status: 'failed',
   email_sent_at: null,
   created_at: '2026-11-25T09:05:00Z',
+}
+
+const ROW_3_ING = {
+  id: 3,
+  full_name: 'Yasmine Haddad',
+  registration_number: '2025/ING-003',
+  specialty: 'INFORMATIQUE',
+  track: 'ING',
+  level: 'Y2',
+  email: 'yasmine@example.com',
+  email_status: 'sent',
+  email_sent_at: '2026-11-25T09:10:05Z',
+  created_at: '2026-11-25T09:10:00Z',
 }
 
 function setDocumentHidden(hidden) {
@@ -205,6 +230,12 @@ describe('Admin filters, empty/error states, details modal, retry and export', (
       if (sUrl.endsWith('/admin/stats')) {
         return jsonResponse(SAMPLE_STATS)
       }
+      if (sUrl.endsWith('/admin/attendances/3')) {
+        return jsonResponse({
+          attendance: ROW_3_ING,
+          email_logs: [],
+        })
+      }
       if (sUrl.endsWith('/admin/attendances/1')) {
         return jsonResponse({
           attendance: ROW_1,
@@ -237,7 +268,7 @@ describe('Admin filters, empty/error states, details modal, retry and export', (
       if (mode === 'empty' && sUrl.includes('/admin/attendances')) {
         return jsonResponse({ items: [], total: 0 })
       }
-      return jsonResponse({ items: [ROW_1, ROW_2], total: 2 })
+      return jsonResponse({ items: [ROW_1, ROW_2, ROW_3_ING], total: 3 })
     })
     vi.stubGlobal('fetch', fetchMock)
     const createObjectURL = vi.fn(() => 'blob:mock-csv')
@@ -249,11 +280,25 @@ describe('Admin filters, empty/error states, details modal, retry and export', (
       expect(screen.getByText('Amine Benali')).toBeInTheDocument()
     })
 
+    // ING charts, Program column, and formatted ING level labels render cleanly
+    expect(screen.getAllByText('Informatique (LMD)').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Informatique (ING)').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('2nd year').length).toBeGreaterThan(0)
+
     // Times render in Africa/Algiers (09:00 UTC -> 10:00 Africa/Algiers)
     expect(screen.getAllByText(/10:00 \(Africa\/Algiers\)/).length).toBeGreaterThan(0)
 
-    // Filter by specialty, level, sort, and debounced search
+    // Row click opens details modal for ING student with formatted level
+    fireEvent.click(screen.getByText('Yasmine Haddad'))
+    const ingDialog = await screen.findByRole('dialog')
+    expect(ingDialog).toHaveTextContent('ING')
+    expect(ingDialog).toHaveTextContent('2nd year')
+    fireEvent.click(screen.getByRole('button', { name: /Close details/i }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    // Filter by specialty, program track, level, sort, and debounced search
     fireEvent.change(screen.getByLabelText(/^Specialty$/i), { target: { value: 'MATH' } })
+    fireEvent.change(screen.getByLabelText(/^Program$/i), { target: { value: 'LMD' } })
     fireEvent.change(screen.getByLabelText(/^Level$/i), { target: { value: 'M1' } })
     fireEvent.change(screen.getByLabelText(/^Sort$/i), { target: { value: 'asc' } })
     fireEvent.change(screen.getByLabelText(/^Search$/i), { target: { value: 'Sara' } })
@@ -264,6 +309,7 @@ describe('Admin filters, empty/error states, details modal, retry and export', (
           (u) =>
             u.includes('q=Sara') &&
             u.includes('specialty=MATH') &&
+            u.includes('track=LMD') &&
             u.includes('level=M1') &&
             u.includes('sort=asc'),
         ),
@@ -289,6 +335,7 @@ describe('Admin filters, empty/error states, details modal, retry and export', (
           (u) =>
             u.includes('/admin/export.csv?') &&
             u.includes('specialty=MATH') &&
+            u.includes('track=LMD') &&
             u.includes('level=M1') &&
             u.includes('q=Sara'),
         ),

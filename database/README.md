@@ -49,14 +49,34 @@ SHOW CREATE TABLE attendances;
 Confirm in `SHOW CREATE TABLE attendances`:
 - `ENGINE=InnoDB` and `CHARSET=utf8mb4`
 - `UNIQUE KEY uq_registration (registration_number)`
-- `CHECK` constraints for `specialty`, `level`, and `email_status`
+- `track VARCHAR(3) NOT NULL DEFAULT 'LMD'`
+- `CHECK` constraints for `specialty`, `track`, `(track, level)`, `(track, specialty)`, and `email_status`
+- `idx_attendances_track` in `SHOW INDEX FROM attendances`
 
 ## Migrations (Existing Databases)
+
+> **Railway note:** Run migration statements **one at a time** in Railway's **Data / Query** tab so each `ALTER TABLE` / `CREATE INDEX` completes cleanly and any constraint-name error is easy to inspect.
+
+### Migration 001 (`email_status` `'sending'`)
 
 If you already executed an earlier version of `schema.sql` in Railway before `'sending'` was added:
 
 1. Run [`migrations/001_email_status_sending.sql`](./migrations/001_email_status_sending.sql) in Railway's **Data / Query** tab (or via `mysql "$MYSQL_PUBLIC_URL" < database/migrations/001_email_status_sending.sql`).
 2. Verify with `SHOW CREATE TABLE attendances;` that `chk_attendances_email_status` includes `'pending'`, `'sending'`, `'sent'`, and `'failed'`.
+
+### Migration 002 (`track` `'LMD'` / `'ING'` and ING levels `Y1`..`Y3`)
+
+If `attendances` already exists from before `track` was added:
+
+1. Inspect the existing level check constraint name first:
+   ```sql
+   SELECT CONSTRAINT_NAME, CHECK_CLAUSE
+   FROM information_schema.CHECK_CONSTRAINTS
+   WHERE CONSTRAINT_SCHEMA = DATABASE()
+     AND TABLE_NAME = 'attendances';
+   ```
+2. Run each statement in [`migrations/002_add_track.sql`](./migrations/002_add_track.sql) **one at a time** in Railway's **Data / Query** tab (substituting the constraint name if it differs from `chk_attendances_level`).
+3. Verify with `SHOW CREATE TABLE attendances;` and `SHOW INDEX FROM attendances;` that `track`, `chk_attendances_track`, `chk_attendances_track_level`, `chk_attendances_ing_informatique`, and `idx_attendances_track` are present.
 
 ## Transaction Approach
 

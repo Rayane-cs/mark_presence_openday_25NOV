@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.config import load_config
 from app.models import Attendance, EmailLog
 from app.time_utils import utc_now
+from app.validators import format_level
 
 GMAIL_SMTP_HOST = "smtp.gmail.com"
 GMAIL_SMTP_PORT = 465
@@ -73,6 +74,7 @@ def build_confirmation_message(
     specialty: str,
     level: str,
     email: str,
+    track: str = "LMD",
     config: Mapping[str, Any] | None = None,
 ) -> tuple[EmailMessage, str]:
     """Build a multipart (plain + responsive HTML) confirmation EmailMessage."""
@@ -89,6 +91,10 @@ def build_confirmation_message(
         raise ValueError("MAIL_FROM is not configured.")
 
     safe_name = _strip_header_newlines(full_name)
+    safe_reg = _strip_header_newlines(str(registration_number or ""))
+    safe_spec = _strip_header_newlines(str(specialty or ""))
+    safe_track = _strip_header_newlines(str(track or "LMD")) or "LMD"
+    safe_level = format_level(safe_track, _strip_header_newlines(str(level or "")))
     event_name = _strip_header_newlines(str(cfg.get("EVENT_NAME") or "InfoBrains Open Day"))
     event_date = _strip_header_newlines(str(cfg.get("EVENT_DATE") or ""))
     event_location = _strip_header_newlines(str(cfg.get("EVENT_LOCATION") or ""))
@@ -112,9 +118,10 @@ def build_confirmation_message(
             "",
             "Submitted details:",
             f"- Full name: {safe_name}",
-            f"- Registration number: {registration_number}",
-            f"- Specialty: {specialty}",
-            f"- Level: {level}",
+            f"- Registration number: {safe_reg}",
+            f"- Specialty: {safe_spec}",
+            f"- Program: {safe_track}",
+            f"- Level: {safe_level}",
             f"- Email: {safe_email}",
             "",
             "InfoBrains Club",
@@ -123,9 +130,10 @@ def build_confirmation_message(
     plain_body = "\n".join(text_lines)
 
     esc_name = html.escape(safe_name, quote=True)
-    esc_reg = html.escape(str(registration_number), quote=True)
-    esc_spec = html.escape(str(specialty), quote=True)
-    esc_level = html.escape(str(level), quote=True)
+    esc_reg = html.escape(safe_reg, quote=True)
+    esc_spec = html.escape(safe_spec, quote=True)
+    esc_track = html.escape(safe_track, quote=True)
+    esc_level = html.escape(safe_level, quote=True)
     esc_email = html.escape(safe_email, quote=True)
     esc_event = html.escape(event_name, quote=True)
     esc_date = html.escape(event_date, quote=True)
@@ -184,6 +192,10 @@ def build_confirmation_message(
                 <tr>
                   <td style="padding:8px 10px;border-bottom:1px solid #cbd5e1;color:#475569;">Specialty</td>
                   <td style="padding:8px 10px;border-bottom:1px solid #cbd5e1;color:#0f172a;">{esc_spec}</td>
+                </tr>
+                <tr>
+                  <td style="padding:8px 10px;border-bottom:1px solid #cbd5e1;color:#475569;">Program</td>
+                  <td style="padding:8px 10px;border-bottom:1px solid #cbd5e1;color:#0f172a;">{esc_track}</td>
                 </tr>
                 <tr>
                   <td style="padding:8px 10px;border-bottom:1px solid #cbd5e1;color:#475569;">Level</td>
@@ -288,6 +300,7 @@ def send_attendance_confirmation(
             full_name=attendance.full_name,
             registration_number=attendance.registration_number,
             specialty=attendance.specialty,
+            track=attendance.track,
             level=attendance.level,
             email=attendance.email,
             config=cfg,
