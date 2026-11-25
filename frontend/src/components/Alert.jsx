@@ -1,10 +1,14 @@
-export function Alert({ variant = 'info', title, children, className = '' }) {
-  const role = variant === 'error' ? 'alert' : 'status'
+import {
+  Alert as UiAlert,
+  AlertDescription as UiAlertDescription,
+  AlertTitle as UiAlertTitle,
+} from '@/components/ui/alert.jsx'
 
+export function Alert({ variant = 'info', title, children, className = '' }) {
   return (
-    <div role={role} className={`ib-alert ib-alert--${variant} ${className}`.trim()}>
-      {title && <p className="ib-alert-title">{title}</p>}
-      <div>{children}</div>
-    </div>
+    <UiAlert variant={variant} className={className}>
+      {title && <UiAlertTitle className="ib-alert-title">{title}</UiAlertTitle>}
+      <UiAlertDescription>{children}</UiAlertDescription>
+    </UiAlert>
   )
 }

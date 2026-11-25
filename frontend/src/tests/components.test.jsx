@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../App.jsx'
@@ -254,7 +254,7 @@ describe('SelectField accessible dropdown and keyboard operation', () => {
     )
   }
 
-  it('supports keyboard open, arrows, Home/End, type-ahead, Enter selection, Escape close and focus return', () => {
+  it('supports keyboard open, arrows, Home/End, type-ahead, Enter selection, Escape close and focus return', async () => {
     const onChangeSpy = vi.fn()
     render(<ControlledSelect onChangeSpy={onChangeSpy} />)
 
@@ -266,70 +266,77 @@ describe('SelectField accessible dropdown and keyboard operation', () => {
     trigger.focus()
     fireEvent.keyDown(trigger, { key: 'ArrowDown' })
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    const listbox = screen.getByRole('listbox')
-    expect(listbox).toHaveFocus()
+    const listbox = await screen.findByRole('listbox')
+    const optInfo = screen.getByRole('option', { name: 'Informatique (CS)' })
+    const optMath = screen.getByRole('option', { name: 'Math' })
+    const optPhys = screen.getByRole('option', { name: 'Physique' })
+    const optChim = screen.getByRole('option', { name: 'Chimie' })
+
+    await waitFor(() => {
+      expect(optInfo).toHaveFocus()
+    })
 
     // Navigate with ArrowDown -> Math, End -> Chimie, Home -> Informatique, type 'p' -> Physique
-    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
-    expect(listbox).toHaveAttribute('aria-activedescendant', expect.stringContaining('-opt-1'))
+    fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' })
+    await waitFor(() => expect(optMath).toHaveFocus())
 
-    fireEvent.keyDown(listbox, { key: 'End' })
-    expect(listbox).toHaveAttribute('aria-activedescendant', expect.stringContaining('-opt-3'))
+    fireEvent.keyDown(document.activeElement, { key: 'End' })
+    await waitFor(() => expect(optChim).toHaveFocus())
 
-    fireEvent.keyDown(listbox, { key: 'Home' })
-    expect(listbox).toHaveAttribute('aria-activedescendant', expect.stringContaining('-opt-0'))
+    fireEvent.keyDown(document.activeElement, { key: 'Home' })
+    await waitFor(() => expect(optInfo).toHaveFocus())
 
-    fireEvent.keyDown(listbox, { key: 'p' })
-    expect(listbox).toHaveAttribute('aria-activedescendant', expect.stringContaining('-opt-2'))
+    fireEvent.keyDown(document.activeElement, { key: 'p' })
+    await waitFor(() => expect(optPhys).toHaveFocus())
 
     // Select Physique with Enter and verify focus returns to trigger
-    fireEvent.keyDown(listbox, { key: 'Enter' })
+    fireEvent.keyDown(document.activeElement, { key: 'Enter' })
     expect(onChangeSpy).toHaveBeenCalledWith('PHYS')
     expect(trigger).toHaveTextContent('Physique')
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    expect(trigger).toHaveFocus()
+    await waitFor(() => {
+      expect(trigger).toHaveFocus()
+    })
 
     // Re-open with Enter, move down to Chimie, then press Escape -> cancels and returns focus to trigger
     fireEvent.keyDown(trigger, { key: 'Enter' })
-    const reopened = screen.getByRole('listbox')
-    fireEvent.keyDown(reopened, { key: 'ArrowDown' })
-    fireEvent.keyDown(reopened, { key: 'Escape' })
+    await screen.findByRole('listbox')
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'Physique' })).toHaveFocus()
+    })
+    fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' })
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' })
 
     expect(trigger).toHaveTextContent('Physique')
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    expect(trigger).toHaveFocus()
+    await waitFor(() => {
+      expect(trigger).toHaveFocus()
+    })
   })
 
-  it('falls back to native select on mobile when the panel overflows the viewport', () => {
+  it('falls back to native select on mobile when the panel overflows the viewport', async () => {
     const origWidth = window.innerWidth
     const origHeight = window.innerHeight
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 360 })
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 420 })
 
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      if (this.getAttribute('data-slot') === 'select-trigger') {
+        return { top: 100, bottom: 148, left: 16, right: 344, width: 328, height: 48 }
+      }
+      if (this.getAttribute('data-slot') === 'select-content') {
+        return { top: 156, bottom: 480, left: 16, right: 344, width: 328, height: 324 }
+      }
+      return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }
+    })
+
     render(<ControlledSelect />)
     const trigger = screen.getByLabelText(/Specialty/i)
-    const panel = document.getElementById(trigger.getAttribute('aria-controls'))
-
-    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
-      top: 100,
-      bottom: 148,
-      left: 16,
-      right: 344,
-      width: 328,
-      height: 48,
-    })
-    vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({
-      top: 156,
-      bottom: 480,
-      left: 16,
-      right: 344,
-      width: 328,
-      height: 324,
-    })
-
     fireEvent.click(trigger)
-    const fallbackSelect = screen.getByLabelText(/Specialty/i)
-    expect(fallbackSelect.tagName).toBe('SELECT')
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Specialty/i).tagName).toBe('SELECT')
+    })
 
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: origWidth })
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: origHeight })

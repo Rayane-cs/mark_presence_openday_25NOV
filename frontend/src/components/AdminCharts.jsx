@@ -1,11 +1,19 @@
-import { Card } from './index.js'
+import { ChartWrapper } from '@/components/ui/chart.jsx'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table.jsx'
 import { LEVEL_OPTIONS, SPECIALTY_LABELS, SPECIALTY_OPTIONS } from '../lib/validation.js'
 
 const SPECIALTY_COLORS = {
-  INFORMATIQUE: '#6366f1',
-  MATH: '#22d3ee',
-  PHYS: '#a855f7',
-  CHIM: '#2dd4bf',
+  INFORMATIQUE: '#5491d8',
+  MATH: '#08b0f8',
+  PHYS: '#2e6fc0',
+  CHIM: '#58f0ff',
 }
 
 function SpecialtyDonutChart({ rows, total }) {
@@ -36,7 +44,7 @@ function SpecialtyDonutChart({ rows, total }) {
       : []
 
   return (
-    <Card title="Attendance by Specialty" headingAs="h2" surface="dark" className="ib-chart-card">
+    <ChartWrapper title="Attendance by Specialty">
       <div className="ib-donut-layout">
         <div className="ib-donut-wrap">
           <svg
@@ -96,7 +104,7 @@ function SpecialtyDonutChart({ rows, total }) {
           })}
         </ul>
       </div>
-    </Card>
+    </ChartWrapper>
   )
 }
 
@@ -104,7 +112,7 @@ function LevelBarChart({ rows }) {
   const maxVal = Math.max(1, ...rows.map((r) => r.count))
 
   return (
-    <Card title="Registrations by Level" headingAs="h2" surface="dark" className="ib-chart-card">
+    <ChartWrapper title="Registrations by Level">
       <div className="ib-vbar-chart" role="list" aria-label="Registrations by academic level">
         {rows.map((row) => {
           const heightPct = row.count > 0 ? Math.max(6, Math.round((row.count / maxVal) * 100)) : 0
@@ -112,17 +120,14 @@ function LevelBarChart({ rows }) {
             <div key={row.key} className="ib-vbar-col" role="listitem">
               <span className="ib-vbar-count ib-mono">{row.count}</span>
               <div className="ib-vbar-track" aria-hidden="true">
-                <div
-                  className="ib-vbar-fill"
-                  style={{ height: `${heightPct}%` }}
-                />
+                <div className="ib-vbar-fill" style={{ height: `${heightPct}%` }} />
               </div>
               <span className="ib-vbar-label">{row.label}</span>
             </div>
           )
         })}
       </div>
-    </Card>
+    </ChartWrapper>
   )
 }
 
@@ -135,7 +140,7 @@ export function AdminCharts({ stats }) {
   const specialtyRows = SPECIALTY_OPTIONS.map((opt) => ({
     key: opt.value,
     label: opt.label,
-    color: SPECIALTY_COLORS[opt.value] || '#6366f1',
+    color: SPECIALTY_COLORS[opt.value] || '#5491d8',
     count: bySpecialty[opt.value] || 0,
   }))
 
@@ -152,44 +157,44 @@ export function AdminCharts({ stats }) {
         <LevelBarChart rows={levelRows} />
       </div>
 
-      <Card
-        title="Specialty × Level Breakdown"
-        headingAs="h2"
-        surface="dark"
-        className="ib-chart-card"
-      >
+      <ChartWrapper title="Specialty × Level Breakdown">
         <div className="ib-table-scroll">
-          <table className="ib-matrix-table">
-            <thead>
-              <tr>
-                <th scope="col">Specialty</th>
+          <Table className="ib-matrix-table">
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Specialty</TableHead>
                 {LEVEL_OPTIONS.map((lvl) => (
-                  <th key={lvl.value} scope="col">
+                  <TableHead key={lvl.value} scope="col">
                     {lvl.label}
-                  </th>
+                  </TableHead>
                 ))}
-                <th scope="col">Total</th>
-              </tr>
-            </thead>
-            <tbody>
+                <TableHead scope="col">Total</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {SPECIALTY_OPTIONS.map((spec) => (
-                <tr key={spec.value}>
+                <TableRow key={spec.value}>
                   <th scope="row">{SPECIALTY_LABELS[spec.value]}</th>
                   {LEVEL_OPTIONS.map((lvl) => {
                     const count = matrix?.[spec.value]?.[lvl.value] || 0
                     return (
-                      <td key={lvl.value} className={count > 0 ? 'ib-matrix-cell--active' : ''}>
+                      <TableCell
+                        key={lvl.value}
+                        className={count > 0 ? 'ib-matrix-cell--active' : ''}
+                      >
                         {count}
-                      </td>
+                      </TableCell>
                     )
                   })}
-                  <td className="ib-matrix-total ib-mono">{bySpecialty[spec.value] || 0}</td>
-                </tr>
+                  <TableCell className="ib-matrix-total ib-mono">
+                    {bySpecialty[spec.value] || 0}
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
-      </Card>
+      </ChartWrapper>
     </section>
   )
 }

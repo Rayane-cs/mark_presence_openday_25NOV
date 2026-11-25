@@ -1,28 +1,30 @@
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
 
-html,
-body {
-  margin: 0;
-  padding: 0;
-  min-height: 100%;
-  background-color: var(--bg-page);
-  color: var(--text-on-dark);
-  font-family: var(--font-sans);
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background-color: var(--bg-page);
+    color: var(--text-on-dark);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
 
-a {
-  color: var(--color-accent);
-}
+  a {
+    color: var(--color-accent);
+  }
 
-:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
 }
 
 .ib-page {
@@ -38,7 +40,7 @@ a {
 .ib-header {
   position: relative;
   z-index: 2;
-  background-color: rgba(11, 16, 38, 0.97);
+  background-color: var(--bg-canvas-elevated);
   border-bottom: 1px solid var(--border-dark);
   padding: var(--space-3) var(--space-4);
 }
@@ -134,7 +136,7 @@ a {
   z-index: 1;
   padding: var(--space-4);
   border-top: 1px solid rgba(148, 163, 184, 0.12);
-  background-color: rgba(9, 14, 35, 0.72);
+  background-color: var(--bg-canvas-elevated);
   color: var(--text-muted-dark);
   font-size: 0.8125rem;
   text-align: center;

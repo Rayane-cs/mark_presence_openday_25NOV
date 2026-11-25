@@ -1,4 +1,6 @@
 import { useId } from 'react'
+import { toggleVariants } from '@/components/ui/toggle.jsx'
+import { cn } from '@/lib/utils'
 import { AlertCircleIcon, CheckIcon } from './Icons.jsx'
 
 export function ChoiceGroup({
@@ -41,7 +43,12 @@ export function ChoiceGroup({
                 disabled={disabled}
                 className="ib-choice-input"
               />
-              <span className="ib-choice-pill">
+              <span
+                className={cn(
+                  toggleVariants({ variant: 'outline' }),
+                  'ib-choice-pill h-auto min-h-11 w-full rounded-[12px] px-1 py-1.5 font-semibold'
+                )}
+              >
                 {isChecked && <CheckIcon size={14} className="ib-choice-check" />}
                 <span>{opt.label}</span>
               </span>

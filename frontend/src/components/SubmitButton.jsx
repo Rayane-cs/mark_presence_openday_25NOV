@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button.jsx'
+import { cn } from '@/lib/utils'
 import { Loader } from './Loader.jsx'
 
 export function SubmitButton({
@@ -13,13 +15,22 @@ export function SubmitButton({
   ...rest
 }) {
   const isDisabled = disabled || loading
+  const uiVariant = variant === 'primary' ? 'default' : variant === 'secondary' ? 'outline' : 'ghost'
+  const isSm = className.includes('ib-btn--sm')
 
   return (
-    <button
+    <Button
       type={type}
+      variant={uiVariant}
+      size={isSm ? 'sm' : 'default'}
       disabled={isDisabled}
       aria-busy={loading ? 'true' : undefined}
-      className={`ib-btn ib-btn--${variant} ${fullWidth ? 'ib-btn--full' : ''} ${className}`.trim()}
+      className={cn(
+        'ib-btn',
+        `ib-btn--${variant}`,
+        fullWidth && 'ib-btn--full w-full',
+        className
+      )}
       {...rest}
     >
       {loading ? (
@@ -33,6 +44,6 @@ export function SubmitButton({
           {trailingIcon}
         </>
       )}
-    </button>
+    </Button>
   )
 }

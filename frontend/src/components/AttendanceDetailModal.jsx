@@ -1,8 +1,22 @@
-import { useEffect } from 'react'
-import { Alert, Loader } from './index.js'
-import { CloseIcon } from './Icons.jsx'
+import { Badge } from '@/components/ui/badge.jsx'
+import { Button } from '@/components/ui/button.jsx'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog.jsx'
 import { formatAlgiersDateTime } from '../lib/time.js'
 import { SPECIALTY_LABELS } from '../lib/validation.js'
+import { Alert, Loader } from './index.js'
+import { CloseIcon } from './Icons.jsx'
+
+function statusVariant(status) {
+  if (status === 'sent') return 'success'
+  if (status === 'failed') return 'error'
+  return 'warning'
+}
 
 export function AttendanceDetailModal({
   isOpen,
@@ -11,52 +25,39 @@ export function AttendanceDetailModal({
   detail,
   onClose,
 }) {
-  useEffect(() => {
-    if (!isOpen) return undefined
-    const handleKey = (event) => {
-      if (event.key === 'Escape') {
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [isOpen, onClose])
-
-  if (!isOpen) return null
-
   const student = detail?.attendance
   const logs = detail?.email_logs || []
 
   return (
-    <div
-      className="ib-modal-backdrop"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose()
       }}
     >
-      <div
-        className="ib-modal ib-card--dark"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="attendance-detail-title"
-      >
-        <div className="ib-modal-header">
-          <h2 id="attendance-detail-title" className="ib-modal-title">
-            Attendance Details
-          </h2>
-          <button
+      <DialogContent className="ib-admin-dark ib-modal ib-card--dark">
+        <DialogHeader className="ib-modal-header">
+          <div>
+            <DialogTitle id="attendance-detail-title" className="ib-modal-title">
+              Attendance Details
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              Full attendance submission record and email delivery attempts
+            </DialogDescription>
+          </div>
+          <Button
             type="button"
-            className="ib-btn ib-btn--ghost ib-btn--sm"
+            variant="ghost"
+            size="sm"
             onClick={onClose}
             aria-label="Close details"
           >
             <CloseIcon size={15} />
             <span>Close</span>
-          </button>
-        </div>
+          </Button>
+        </DialogHeader>
 
-        <div className="ib-modal-body">
+        <div className="ib-modal-body pt-2">
           {loading && <Loader inverse label="Loading student details..." />}
           {error && <Alert variant="error">{error}</Alert>}
 
@@ -86,9 +87,9 @@ export function AttendanceDetailModal({
                 <div className="ib-summary-row">
                   <dt>Email Status</dt>
                   <dd>
-                    <span className={`ib-status-pill ib-status-pill--${student.email_status}`}>
+                    <Badge variant={statusVariant(student.email_status)}>
                       {student.email_status}
-                    </span>
+                    </Badge>
                   </dd>
                 </div>
                 <div className="ib-summary-row">
@@ -123,9 +124,7 @@ export function AttendanceDetailModal({
                       <div className="ib-log-head">
                         <span>
                           Attempt #{log.attempt_no} &middot;{' '}
-                          <span className={`ib-status-pill ib-status-pill--${log.status}`}>
-                            {log.status}
-                          </span>
+                          <Badge variant={statusVariant(log.status)}>{log.status}</Badge>
                         </span>
                         <span className="ib-hint">
                           {formatAlgiersDateTime(log.created_at, {
@@ -147,7 +146,7 @@ export function AttendanceDetailModal({
             </>
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }
