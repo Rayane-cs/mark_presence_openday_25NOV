@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Alert, Loader } from './index.js'
+import { CloseIcon } from './Icons.jsx'
 import { formatAlgiersDateTime } from '../lib/time.js'
 import { SPECIALTY_LABELS } from '../lib/validation.js'
 
@@ -35,7 +36,7 @@ export function AttendanceDetailModal({
       }}
     >
       <div
-        className="ib-modal"
+        className="ib-modal ib-card--dark"
         role="dialog"
         aria-modal="true"
         aria-labelledby="attendance-detail-title"
@@ -46,21 +47,22 @@ export function AttendanceDetailModal({
           </h2>
           <button
             type="button"
-            className="ib-btn ib-btn--secondary ib-btn--sm"
+            className="ib-btn ib-btn--ghost ib-btn--sm"
             onClick={onClose}
             aria-label="Close details"
           >
-            Close
+            <CloseIcon size={15} />
+            <span>Close</span>
           </button>
         </div>
 
         <div className="ib-modal-body">
-          {loading && <Loader label="Loading student details..." />}
+          {loading && <Loader inverse label="Loading student details..." />}
           {error && <Alert variant="error">{error}</Alert>}
 
           {student && !loading && (
             <>
-              <dl className="ib-summary-list">
+              <dl className="ib-summary-list ib-summary-list--dark">
                 <div className="ib-summary-row">
                   <dt>Full Name</dt>
                   <dd>{student.full_name}</dd>

@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { CheckIcon } from './Icons.jsx'
 
 export function ChoiceGroup({
   legend,
@@ -26,6 +27,7 @@ export function ChoiceGroup({
       <div className="ib-choice-group">
         {options.map((opt) => {
           const optId = `${name || 'choice'}-${autoId}-${opt.value}`
+          const isChecked = value === opt.value
           return (
             <label key={opt.value} htmlFor={optId} className="ib-choice-item">
               <input
@@ -33,13 +35,16 @@ export function ChoiceGroup({
                 type="radio"
                 name={name}
                 value={opt.value}
-                checked={value === opt.value}
+                checked={isChecked}
                 onChange={onChange}
                 required={required}
                 disabled={disabled}
                 className="ib-choice-input"
               />
-              <span className="ib-choice-pill">{opt.label}</span>
+              <span className="ib-choice-pill">
+                {isChecked && <CheckIcon size={14} className="ib-choice-check" />}
+                <span>{opt.label}</span>
+              </span>
             </label>
           )
         })}

@@ -3,24 +3,42 @@
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Colors - Surfaces & Text (WCAG AA+ light theme) */
-  --bg-page: #f8fafc;
+  /* Dark Midnight Canvas & Surfaces (InfoBrains command center theme) */
+  --bg-page: #0b1026;
+  --bg-canvas-elevated: rgba(13, 20, 48, 0.84);
+  --bg-dark-surface: #131b40;
+  --bg-dark-surface-alt: #18214b;
+  --bg-dark-glass: rgba(30, 38, 66, 0.9);
+  --bg-dark-input: #232c49;
+  --border-dark: rgba(148, 163, 184, 0.22);
+  --border-dark-input: #64748b;
+  --border-dark-glow: rgba(99, 102, 241, 0.42);
+
+  /* Crisp Light Surfaces (for high-clarity student form & confirmation card) */
   --bg-surface: #ffffff;
   --bg-subtle: #f1f5f9;
+  --border-subtle: #cbd5e1;
+  --border-input: #64748b;
+
+  /* Typography Colors (WCAG AA+ on respective surfaces) */
+  --text-on-dark: #f8fafc;
+  --text-muted-dark: #cbd5e1;
   --text-primary: #0f172a;
   --text-muted: #475569;
   --text-inverse: #ffffff;
 
-  /* Colors - Brand & Borders */
-  --color-primary: #1d4ed8;
-  --color-primary-hover: #1e40af;
-  --color-accent: #0369a1;
-  --color-primary-tint: #eff6ff;
-  --color-primary-ring: rgba(29, 78, 216, 0.25);
-  --border-subtle: #cbd5e1;
-  --border-input: #64748b;
+  /* Brand Palette */
+  --color-primary: #4f46e5;
+  --color-primary-bright: #5b5ef5;
+  --color-primary-hover: #4338ca;
+  --color-primary-tint: #eef2ff;
+  --color-primary-ring: rgba(91, 94, 245, 0.35);
+  --color-accent: #22d3ee;
+  --color-accent-on-light: #0e7490;
+  --color-violet: #a855f7;
+  --color-teal: #2dd4bf;
 
-  /* Colors - Semantic States */
+  /* Semantic States - Light surface context */
   --color-success-bg: #ecfdf5;
   --color-success-border: #059669;
   --color-success-text: #065f46;
@@ -33,7 +51,24 @@
   --color-error-border: #dc2626;
   --color-error-text: #991b1b;
 
-  /* Spacing scale */
+  /* Semantic States - Dark surface context (AA contrast >= 4.5:1) */
+  --dark-success-bg: rgba(6, 78, 59, 0.55);
+  --dark-success-border: rgba(52, 211, 153, 0.45);
+  --dark-success-text: #6ee7b7;
+
+  --dark-warning-bg: rgba(120, 53, 15, 0.52);
+  --dark-warning-border: rgba(251, 191, 36, 0.45);
+  --dark-warning-text: #fcd34d;
+
+  --dark-error-bg: rgba(127, 29, 29, 0.55);
+  --dark-error-border: rgba(248, 113, 113, 0.55);
+  --dark-error-text: #fecaca;
+
+  --dark-info-bg: rgba(14, 116, 144, 0.28);
+  --dark-info-border: rgba(34, 211, 238, 0.4);
+  --dark-info-text: #67e8f9;
+
+  /* Spacing Scale */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -43,11 +78,14 @@
   --space-8: 2rem;
 
   /* Radii & Shadows */
-  --radius-sm: 6px;
+  --radius-sm: 8px;
   --radius-md: 10px;
-  --radius-lg: 14px;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow-card: 0 8px 24px -6px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --radius-lg: 16px;
+  --radius-xl: 18px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 4px rgba(3, 7, 18, 0.18);
+  --shadow-card: 0 4px 24px rgba(2, 6, 23, 0.4), 0 0 0 1px rgba(148, 163, 184, 0.14);
+  --shadow-glow-card: 0 4px 24px rgba(2, 6, 23, 0.28), 0 0 0 1px rgba(203, 213, 225, 0.2);
 
   /* Motion */
   --transition-fast: 160ms ease;

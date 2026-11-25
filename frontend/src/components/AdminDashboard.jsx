@@ -10,6 +10,16 @@ import {
   SubmitButton,
   TextField,
 } from './index.js'
+import {
+  AlertTriangleIcon,
+  DownloadIcon,
+  GraduationIcon,
+  HourglassIcon,
+  LogOutIcon,
+  MailIcon,
+  RefreshIcon,
+  SearchIcon,
+} from './Icons.jsx'
 import { ApiError, api, downloadFile } from '../lib/api.js'
 import { formatAlgiersDateTime } from '../lib/time.js'
 import { LEVEL_OPTIONS, SPECIALTY_LABELS, SPECIALTY_OPTIONS } from '../lib/validation.js'
@@ -22,6 +32,11 @@ const SORT_OPTIONS = [
   { value: 'desc', label: 'Newest first' },
   { value: 'asc', label: 'Oldest first' },
 ]
+
+function formatPct(part, total) {
+  if (!total || total <= 0) return '0%'
+  return `${Math.round((part / total) * 100)}%`
+}
 
 export function AdminDashboard({ onUnauthorized, onLogout }) {
   const [searchInput, setSearchInput] = useState('')
@@ -307,8 +322,11 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
     }
   }
 
+  const totalCount = stats?.total ?? 0
   const emailCounts = stats?.by_email_status || {}
+  const sentCount = emailCounts.sent ?? 0
   const pendingCount = (emailCounts.pending || 0) + (emailCounts.sending || 0)
+  const failedCount = emailCounts.failed ?? 0
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   return (
@@ -316,42 +334,50 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
       <div className="ib-admin-topbar">
         <div>
           <h1 className="ib-admin-heading">Admin Dashboard</h1>
-          <p className="ib-hint">
-            {lastUpdatedAt
-              ? `Last updated: ${formatAlgiersDateTime(lastUpdatedAt, {
-                  includeSeconds: true,
-                  tzLabel: 'Africa/Algiers',
-                })}`
-              : 'Live attendance monitor (Africa/Algiers)'}
-          </p>
+          <div className="ib-admin-meta-line">
+            <span className="ib-live-pill">
+              <span className="ib-live-dot ib-live-dot--green" aria-hidden="true" />
+              <span>LIVE</span>
+            </span>
+            <p className="ib-hint ib-hint--dark">
+              {lastUpdatedAt
+                ? `Last updated: ${formatAlgiersDateTime(lastUpdatedAt, {
+                    includeSeconds: true,
+                    tzLabel: 'Africa/Algiers',
+                  })}`
+                : 'Auto-refresh every 7s (Africa/Algiers)'}
+            </p>
+          </div>
         </div>
 
         <div className="ib-admin-actions">
           {isFetching && !initialLoading && (
             <span className="ib-refresh-indicator">
-              <Loader size="sm" decorative />
+              <Loader size="sm" decorative inverse />
               <span>Updating...</span>
             </span>
           )}
           <button
             type="button"
-            className="ib-btn ib-btn--secondary ib-btn--sm"
+            className="ib-btn ib-btn--ghost ib-btn--sm"
             onClick={fetchDashboard}
             disabled={isFetching}
           >
-            Refresh
+            <RefreshIcon size={15} />
+            <span>Refresh</span>
           </button>
           <button
             type="button"
-            className="ib-btn ib-btn--secondary ib-btn--sm"
+            className="ib-btn ib-btn--primary ib-btn--sm"
             onClick={handleExportCsv}
             disabled={isExporting}
           >
-            {isExporting ? 'Exporting...' : 'Export CSV'}
+            <DownloadIcon size={15} />
+            <span>{isExporting ? 'Exporting...' : 'Export CSV'}</span>
           </button>
           <SubmitButton
             type="button"
-            variant="primary"
+            variant="ghost"
             className="ib-btn--sm"
             loading={isRetrying}
             loadingText="Retrying..."
@@ -361,16 +387,17 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
           </SubmitButton>
           <button
             type="button"
-            className="ib-btn ib-btn--secondary ib-btn--sm"
+            className="ib-btn ib-btn--ghost ib-btn--sm"
             onClick={handleLogout}
             disabled={isLoggingOut}
           >
-            Logout
+            <LogOutIcon size={15} />
+            <span>Logout</span>
           </button>
         </div>
       </div>
 
-      <div className="ib-live-region" aria-live="polite">
+      <div className="ib-live-region ib-admin-alerts" aria-live="polite">
         {actionNotice && (
           <Alert variant={actionNotice.variant}>{actionNotice.message}</Alert>
         )}
@@ -383,20 +410,53 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
 
       <section aria-label="Attendance summary" className="ib-stat-grid">
         <div className="ib-stat-card">
-          <span className="ib-stat-label">Total Registrations</span>
-          <strong className="ib-stat-value ib-mono">{stats?.total ?? 0}</strong>
+          <div className="ib-stat-head">
+            <span className="ib-stat-icon ib-stat-icon--primary" aria-hidden="true">
+              <GraduationIcon size={17} />
+            </span>
+            <span className="ib-stat-label">Total Registrations</span>
+          </div>
+          <strong className="ib-stat-value ib-mono">{totalCount}</strong>
+          <span className="ib-stat-tag ib-stat-tag--info">All checked-in students</span>
         </div>
-        <div className="ib-stat-card ib-stat-card--success">
-          <span className="ib-stat-label">Emails Sent</span>
-          <strong className="ib-stat-value ib-mono">{emailCounts.sent ?? 0}</strong>
+
+        <div className="ib-stat-card">
+          <div className="ib-stat-head">
+            <span className="ib-stat-icon ib-stat-icon--success" aria-hidden="true">
+              <MailIcon size={17} />
+            </span>
+            <span className="ib-stat-label">Emails Sent</span>
+          </div>
+          <strong className="ib-stat-value ib-mono">{sentCount}</strong>
+          <span className="ib-stat-tag ib-stat-tag--success">
+            {formatPct(sentCount, totalCount)} delivery rate
+          </span>
         </div>
-        <div className="ib-stat-card ib-stat-card--warning">
-          <span className="ib-stat-label">Pending</span>
+
+        <div className="ib-stat-card">
+          <div className="ib-stat-head">
+            <span className="ib-stat-icon ib-stat-icon--warning" aria-hidden="true">
+              <HourglassIcon size={17} />
+            </span>
+            <span className="ib-stat-label">Pending</span>
+          </div>
           <strong className="ib-stat-value ib-mono">{pendingCount}</strong>
+          <span className="ib-stat-tag ib-stat-tag--warning">
+            {formatPct(pendingCount, totalCount)} in queue
+          </span>
         </div>
-        <div className="ib-stat-card ib-stat-card--error">
-          <span className="ib-stat-label">Failed</span>
-          <strong className="ib-stat-value ib-mono">{emailCounts.failed ?? 0}</strong>
+
+        <div className="ib-stat-card">
+          <div className="ib-stat-head">
+            <span className="ib-stat-icon ib-stat-icon--error" aria-hidden="true">
+              <AlertTriangleIcon size={17} />
+            </span>
+            <span className="ib-stat-label">Failed</span>
+          </div>
+          <strong className="ib-stat-value ib-mono">{failedCount}</strong>
+          <span className="ib-stat-tag ib-stat-tag--error">
+            {formatPct(failedCount, totalCount)} failure rate
+          </span>
         </div>
       </section>
 
@@ -405,6 +465,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
       <Card
         title="Live Attendance Records"
         headingAs="h2"
+        surface="dark"
         subtitle={`${total} matching registration${total === 1 ? '' : 's'} · Auto-refresh every 7s`}
       >
         <div className="ib-filter-bar">
@@ -414,6 +475,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Name or registration number..."
+            icon={<SearchIcon size={16} />}
           />
           <SelectField
             label="Specialty"
@@ -452,7 +514,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
 
         {initialLoading ? (
           <div className="ib-center-loader">
-            <Loader size="md" label="Loading attendance records..." />
+            <Loader size="md" inverse label="Loading attendance records..." />
           </div>
         ) : items.length === 0 ? (
           <EmptyState
@@ -513,7 +575,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
                       <td data-label="Action">
                         <button
                           type="button"
-                          className="ib-btn ib-btn--secondary ib-btn--sm"
+                          className="ib-btn ib-btn--ghost ib-btn--sm"
                           onClick={(e) => {
                             e.stopPropagation()
                             handleOpenDetail(row.id)
@@ -534,7 +596,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
           <nav className="ib-pagination" aria-label="Pagination">
             <button
               type="button"
-              className="ib-btn ib-btn--secondary ib-btn--sm"
+              className="ib-btn ib-btn--ghost ib-btn--sm"
               disabled={page <= 1 || isFetching}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
@@ -545,7 +607,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
             </span>
             <button
               type="button"
-              className="ib-btn ib-btn--secondary ib-btn--sm"
+              className="ib-btn ib-btn--ghost ib-btn--sm"
               disabled={page >= totalPages || isFetching}
               onClick={() => setPage((p) => p + 1)}
             >

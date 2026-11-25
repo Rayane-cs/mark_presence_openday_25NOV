@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40" fill="none">
+  <defs>
+    <linearGradient id="ib-brain-grad" x1="4" y1="6" x2="36" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22d3ee" />
+      <stop offset="52%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#a855f7" />
+    </linearGradient>
+  </defs>
+  <!-- Left & right brain lobes -->
+  <path
+    d="M19 8.5C15.8 6.5 11.4 7.7 9.7 11.1C7.1 11.9 5.5 14.5 5.9 17.3C4.4 19.6 5.1 22.9 7.4 24.4C7.3 27.6 10 30.2 13.3 30.1C15.1 32 18 32.1 19.4 30.6V8.5H19ZM21 8.5C24.2 6.5 28.6 7.7 30.3 11.1C32.9 11.9 34.5 14.5 34.1 17.3C35.6 19.6 34.9 22.9 32.6 24.4C32.7 27.6 30 30.2 26.7 30.1C24.9 32 22 32.1 20.6 30.6V8.5H21Z"
+    stroke="url(#ib-brain-grad)"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+  <!-- Neural network traces -->
+  <path
+    d="M19 14H14L11.5 17M19 20H12M19 25.5H14.5L12.5 23.5M21 14H26L28.5 17M21 20H28M21 25.5H25.5L27.5 23.5"
+    stroke="url(#ib-brain-grad)"
+    stroke-width="1.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="11.5" cy="17" r="1.7" fill="#22d3ee" />
+  <circle cx="12" cy="20" r="1.7" fill="#38bdf8" />
+  <circle cx="12.5" cy="23.5" r="1.7" fill="#6366f1" />
+  <circle cx="28.5" cy="17" r="1.7" fill="#818cf8" />
+  <circle cx="28" cy="20" r="1.7" fill="#a855f7" />
+  <circle cx="27.5" cy="23.5" r="1.7" fill="#c084fc" />
+</svg>

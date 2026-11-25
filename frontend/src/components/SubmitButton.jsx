@@ -8,6 +8,7 @@ export function SubmitButton({
   type = 'submit',
   variant = 'primary',
   fullWidth = false,
+  trailingIcon = null,
   className = '',
   ...rest
 }) {
@@ -27,7 +28,10 @@ export function SubmitButton({
           <span>{loadingText}</span>
         </>
       ) : (
-        children
+        <>
+          <span>{children}</span>
+          {trailingIcon}
+        </>
       )}
     </button>
   )
