@@ -95,6 +95,8 @@ def test_post_attendance_sends_gmail_smtp_and_records_email_log(tmp_path, monkey
     html_text = html_part.get_content()
     assert "Amine Benali" in plain_text
     assert "2025/INF-101" in plain_text
+    assert "Program: LMD" in plain_text
+    assert "Level: L3" in plain_text
     assert "InfoBrains Open Day 2026" in plain_text
     assert "USTHB Auditorium" in plain_text
     assert "<script" not in html_text
@@ -292,6 +294,40 @@ def test_malicious_names_are_html_escaped_and_newline_injection_blocked():
             email="student@example.com\r\nBcc: evil@attacker.com",
             config=cfg,
         )
+
+
+def test_confirmation_email_shows_program_and_human_level_label():
+    cfg = _smtp_config()
+    ing_msg, _ = mailer.build_confirmation_message(
+        full_name="Yasmine Khelifi",
+        registration_number="2025/ING-042",
+        specialty="INFORMATIQUE",
+        track="ING",
+        level="Y2",
+        email="yasmine@example.com",
+        config=cfg,
+    )
+    ing_plain = ing_msg.get_body(preferencelist=("plain",)).get_content()
+    ing_html = ing_msg.get_body(preferencelist=("html",)).get_content()
+    assert "- Program: ING" in ing_plain
+    assert "- Level: 2nd year" in ing_plain
+    assert "ING" in ing_html
+    assert "2nd year" in ing_html
+    assert "Y2" not in ing_plain
+    assert "Y2" not in ing_html
+
+    lmd_msg, _ = mailer.build_confirmation_message(
+        full_name="Karim Mansouri",
+        registration_number="2025/MATH-010",
+        specialty="MATH",
+        track="LMD",
+        level="L2",
+        email="karim@example.com",
+        config=cfg,
+    )
+    lmd_plain = lmd_msg.get_body(preferencelist=("plain",)).get_content()
+    assert "- Program: LMD" in lmd_plain
+    assert "- Level: L2" in lmd_plain
 
 
 def test_retry_failed_emails_and_stuck_sending_recovery(tmp_path, monkeypatch):

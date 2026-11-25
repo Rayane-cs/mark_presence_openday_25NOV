@@ -29,8 +29,17 @@ class Attendance(Base):
             name="chk_attendances_specialty",
         ),
         CheckConstraint(
-            "level IN ('L1', 'L2', 'L3', 'M1', 'M2')",
+            "track IN ('LMD', 'ING')",
+            name="chk_attendances_track",
+        ),
+        CheckConstraint(
+            "(track = 'LMD' AND level IN ('L1', 'L2', 'L3', 'M1', 'M2')) "
+            "OR (track = 'ING' AND level IN ('Y1', 'Y2', 'Y3'))",
             name="chk_attendances_level",
+        ),
+        CheckConstraint(
+            "track = 'LMD' OR specialty = 'INFORMATIQUE'",
+            name="chk_attendances_track_specialty",
         ),
         CheckConstraint(
             "email_status IN ('pending', 'sending', 'sent', 'failed')",
@@ -42,6 +51,9 @@ class Attendance(Base):
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     registration_number: Mapped[str] = mapped_column(String(30), nullable=False)
     specialty: Mapped[str] = mapped_column(String(20), nullable=False)
+    track: Mapped[str] = mapped_column(
+        String(3), nullable=False, default="LMD", server_default=text("'LMD'")
+    )
     level: Mapped[str] = mapped_column(String(2), nullable=False)
     email: Mapped[str] = mapped_column(String(254), nullable=False)
     email_status: Mapped[str] = mapped_column(
@@ -61,6 +73,7 @@ class Attendance(Base):
             "full_name": self.full_name,
             "registration_number": self.registration_number,
             "specialty": self.specialty,
+            "track": self.track,
             "level": self.level,
             "email": self.email,
             "created_at": to_utc_iso(self.created_at),
