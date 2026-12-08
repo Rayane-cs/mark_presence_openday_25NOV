@@ -176,7 +176,7 @@ export function SelectField({
               }}
               className={cn(
                 'ib-input ib-select-trigger',
-                icon && 'pl-10',
+                icon && 'ib-input--with-icon',
                 error && 'ib-input--error'
               )}
               {...rest}

@@ -66,7 +66,7 @@ function renderPage() {
   )
 }
 
-async function fillValidForm() {
+async function fillValidForm({ track = 'LMD', level = 'L3' } = {}) {
   fireEvent.change(screen.getByLabelText(/Full name/i), {
     target: { value: 'Amine Benali' },
   })
@@ -80,6 +80,8 @@ async function fillValidForm() {
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   fireEvent.click(screen.getByLabelText(/Specialty/i))
   fireEvent.click(await screen.findByRole('option', { name: 'Informatique (CS)' }))
+  fireEvent.click(screen.getByRole('radio', { name: track }))
+  if (level) fireEvent.click(screen.getByRole('radio', { name: level }))
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   fireEvent.change(screen.getByLabelText(/Gmail address/i), {
     target: { value: 'Student123@gmail.com' },
@@ -109,6 +111,8 @@ describe('OTP form validation', () => {
       email: 'student123@gmail.com',
       event: 'game_jam',
       speciality: 'INFORMATIQUE',
+      track: 'LMD',
+      level: null,
     })
   })
 
@@ -214,6 +218,8 @@ describe('Public OTP registration flow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'التالي' }))
     fireEvent.click(screen.getByLabelText(/التخصص/))
     fireEvent.click(await screen.findByRole('option', { name: 'الإعلام الآلي' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'LMD' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'L1' }))
     fireEvent.click(screen.getByRole('button', { name: 'التالي' }))
     fireEvent.change(screen.getByLabelText(/عنوان Gmail/), {
       target: { value: 'student123@gmail.com' },
@@ -243,6 +249,8 @@ describe('Public OTP registration flow', () => {
       email: 'student123@gmail.com',
       event: 'game_jam',
       speciality: 'INFORMATIQUE',
+      track: 'LMD',
+      level: 'L3',
       lang: 'en',
       form_token: FORM_TOKEN,
       hp: '',
@@ -262,11 +270,29 @@ describe('Public OTP registration flow', () => {
     expect(screen.getByText('2025123456')).toBeInTheDocument()
     expect(screen.getByText('student123@gmail.com')).toBeInTheDocument()
     expect(screen.getByText('Informatique (CS)')).toBeInTheDocument()
+    expect(screen.getByText('LMD')).toBeInTheDocument()
+    expect(screen.getByText('L3')).toBeInTheDocument()
     expect(screen.queryByText(/Checked In|check-in time/i)).not.toBeInTheDocument()
     expect(calls.some(({ path }) => path.endsWith('/otp/verify'))).toBe(true)
 
     fireEvent.click(screen.getByRole('button', { name: 'New registration' }))
     expect(await screen.findByRole('heading', { name: 'Open Day registration' })).toBeInTheDocument()
+  })
+
+  it('sets ING to first year and sends the selected program', async () => {
+    const { calls } = setupApi()
+    renderPage()
+    await fillValidForm({ track: 'ING', level: '' })
+    expect(screen.queryByRole('radio', { name: 'L1' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }))
+    await screen.findByRole('heading', { name: 'Check your email' })
+
+    const request = calls.find(({ path }) => path.endsWith('/otp/request'))
+    expect(decodeRequestBody(request.options.body)).toMatchObject({
+      track: 'ING',
+      level: 'Y1',
+    })
   })
 
   it('returns to email from the code step and preserves the disabled event choice', async () => {

@@ -33,7 +33,7 @@ Web application for students to mark their presence at the InfoBrains club unive
 ### 1. Supabase PostgreSQL Database
 
 1. Create a **staging** Supabase project first. Disable **Data API** in **Project Settings → API → Data API**. The Flask backend connects directly with SQLAlchemy and `DATABASE_URL`; it does not use Supabase client libraries, REST endpoints, or API keys.
-2. In **SQL Editor**, run each file as a separate query, in order: `database/schema.sql`, `database/indexes.sql`, then `database/migrations/002_v2.sql`. Use the manual steps in [database/README.md](./database/README.md). Do not run `database/seed.sql` in a hosted project.
+2. In **SQL Editor**, run each file as a separate query, in order: `database/schema.sql`, `database/indexes.sql`, `database/migrations/002_v2.sql`, then `database/migrations/003_otp_academic_program.sql`. Use the manual steps in [database/README.md](./database/README.md). Do not run `database/seed.sql` in a hosted project.
 3. Confirm RLS is enabled on all nine application tables and that no policies were created. Keep the Data API disabled.
 4. In **Connect**, select **Transaction pooler** and copy its connection string. Configure the backend with the pooler URL (port `6543`, user `postgres.<project-ref>`) as `DATABASE_URL`. Percent-encode special characters in the database password.
 

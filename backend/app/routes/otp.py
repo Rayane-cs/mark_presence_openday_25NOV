@@ -225,6 +225,8 @@ def request_otp():
         full_name=cleaned["full_name"],
         registration_number=cleaned["registration_number"],
         speciality=cleaned["speciality"],
+        track=cleaned["track"],
+        level=cleaned["level"],
         email=cleaned["email"],
         lang=cleaned["lang"],
         code_hmac=_otp_digest(challenge_id, cleaned["email"], code, otp_secret),
@@ -245,6 +247,8 @@ def request_otp():
             full_name=None,
             registration_number=None,
             speciality=None,
+            track=None,
+            level=None,
             email=None,
             code_hmac=ZERO_HMAC,
         )
@@ -337,6 +341,8 @@ def _clear_challenge(challenge: OtpChallenge, now) -> None:
     challenge.full_name = None
     challenge.registration_number = None
     challenge.speciality = None
+    challenge.track = None
+    challenge.level = None
     challenge.email = None
     challenge.code_hmac = ZERO_HMAC
 
@@ -404,8 +410,8 @@ def verify_otp():
         full_name=full_name,
         registration_number=challenge.registration_number or "",
         specialty=challenge.speciality or "",
-        track="LMD",
-        level=None,
+        track=challenge.track or "LMD",
+        level=challenge.level,
         email=challenge.email,
         email_status="sent",
         email_sent_at=challenge.created_at,

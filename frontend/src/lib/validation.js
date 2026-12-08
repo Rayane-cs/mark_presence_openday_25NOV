@@ -128,6 +128,41 @@ export function validateOtpForm(raw, events) {
     cleaned.speciality = raw.speciality
   }
 
+  const hasAcademicFields =
+    Object.prototype.hasOwnProperty.call(raw, 'track') ||
+    Object.prototype.hasOwnProperty.call(raw, 'level')
+  const rawTrack = typeof raw.track === 'string' ? raw.track.trim().toUpperCase() : ''
+  let track = ''
+  if (!hasAcademicFields || (!rawTrack && raw.speciality !== 'INFORMATIQUE')) {
+    track = 'LMD'
+  } else if (VALID_TRACKS.has(rawTrack)) {
+    track = rawTrack
+    if (track === 'ING' && raw.speciality !== 'INFORMATIQUE') {
+      errors.track = 'Choose a valid program.'
+      track = ''
+    }
+  } else {
+    errors.track = 'Choose a valid program.'
+  }
+  if (track) cleaned.track = track
+
+  const rawLevel = typeof raw.level === 'string' ? raw.level.trim().toUpperCase() : ''
+  if (track === 'ING') {
+    if (!rawLevel || rawLevel === 'Y1') {
+      cleaned.level = 'Y1'
+    } else {
+      errors.level = 'Choose your academic level.'
+    }
+  } else if (track === 'LMD') {
+    if (!hasAcademicFields) {
+      cleaned.level = null
+    } else if (LMD_LEVEL_SET.has(rawLevel)) {
+      cleaned.level = rawLevel
+    } else {
+      errors.level = 'Choose your academic level.'
+    }
+  }
+
   return {
     cleaned: Object.keys(errors).length === 0 ? cleaned : null,
     errors,

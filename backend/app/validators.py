@@ -67,6 +67,8 @@ OTP_REQUEST_FIELDS = frozenset(
         "email",
         "event",
         "speciality",
+        "track",
+        "level",
         "lang",
         "form_token",
         "hp",
@@ -268,7 +270,7 @@ def validate_otp_request(
         key: "invalid_request"
         for key in set(data) - OTP_REQUEST_FIELDS
     }
-    cleaned: dict[str, str] = {}
+    cleaned: dict[str, str | None] = {}
 
     raw_name = data.get("full_name")
     if not isinstance(raw_name, str):
@@ -319,6 +321,48 @@ def validate_otp_request(
             errors["speciality"] = "invalid_speciality"
         else:
             cleaned["speciality"] = speciality
+
+    academic_fields_provided = "track" in data or "level" in data
+    raw_track = data.get("track")
+    if "track" not in data:
+        track = "LMD"
+    elif (
+        isinstance(raw_track, str)
+        and not raw_track.strip()
+        and cleaned.get("speciality") != "INFORMATIQUE"
+    ):
+        track = "LMD"
+    else:
+        track, track_error = validate_track(raw_track)
+        if track_error:
+            errors["track"] = "invalid_track"
+            track = ""
+
+    if track == "ING" and cleaned.get("speciality") != "INFORMATIQUE":
+        errors["track"] = "invalid_track"
+        track = ""
+    if track:
+        cleaned["track"] = track
+
+    raw_level = data.get("level")
+    if track == "ING":
+        if raw_level is None or (isinstance(raw_level, str) and not raw_level.strip()):
+            cleaned["level"] = "Y1"
+        else:
+            level, level_error = validate_level(raw_level, track="ING")
+            if level_error or level != "Y1":
+                errors["level"] = "invalid_level"
+            else:
+                cleaned["level"] = level
+    elif track == "LMD":
+        if not academic_fields_provided:
+            cleaned["level"] = None
+        else:
+            level, level_error = validate_level(raw_level, track="LMD")
+            if level_error:
+                errors["level"] = "invalid_level"
+            else:
+                cleaned["level"] = level
 
     lang = data.get("lang")
     if not isinstance(lang, str) or lang not in {"en", "ar"}:

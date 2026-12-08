@@ -180,6 +180,16 @@ class OtpChallenge(Base):
     __table_args__ = (
         CheckConstraint("lang IN ('en', 'ar')", name="chk_otp_challenges_lang"),
         CheckConstraint("attempts BETWEEN 0 AND 3", name="chk_otp_challenges_attempts"),
+        CheckConstraint(
+            "track IS NULL OR track IN ('LMD', 'ING')",
+            name="chk_otp_challenges_track",
+        ),
+        CheckConstraint(
+            "(track IS NULL AND level IS NULL) "
+            "OR (track = 'LMD' AND (level IS NULL OR level IN ('L1', 'L2', 'L3', 'M1', 'M2'))) "
+            "OR (track = 'ING' AND (level IS NULL OR level = 'Y1'))",
+            name="chk_otp_challenges_track_level",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
@@ -187,6 +197,8 @@ class OtpChallenge(Base):
     full_name: Mapped[str | None] = mapped_column(String(50))
     registration_number: Mapped[str | None] = mapped_column(String(20))
     speciality: Mapped[str | None] = mapped_column(String(20))
+    track: Mapped[str | None] = mapped_column(String(3))
+    level: Mapped[str | None] = mapped_column(String(2))
     email: Mapped[str | None] = mapped_column(String(254))
     lang: Mapped[str] = mapped_column(String(2), nullable=False)
     code_hmac: Mapped[str] = mapped_column(String(64), nullable=False)

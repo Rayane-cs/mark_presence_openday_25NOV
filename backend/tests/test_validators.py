@@ -228,6 +228,8 @@ def test_otp_request_uses_strict_fields_and_normalizes_name_email_and_speciality
         "email": "student123@gmail.com",
         "event": "game_jam",
         "speciality": "INFORMATIQUE",
+        "track": "LMD",
+        "level": None,
         "lang": "en",
         "form_token": "signed-token",
         "hp": "",
@@ -259,3 +261,35 @@ def test_otp_request_rejects_unknown_fields():
     cleaned, errors = validate_otp_request(_otp_payload(admin=True))
     assert cleaned is None
     assert errors == {"admin": "invalid_request"}
+
+
+def test_otp_request_accepts_selected_lmd_program_and_level():
+    cleaned, errors = validate_otp_request(_otp_payload(track="LMD", level="m2"))
+    assert errors == {}
+    assert cleaned["track"] == "LMD"
+    assert cleaned["level"] == "M2"
+
+
+def test_otp_request_assigns_first_year_for_ing():
+    cleaned, errors = validate_otp_request(_otp_payload(track="ING"))
+    assert errors == {}
+    assert cleaned["track"] == "ING"
+    assert cleaned["level"] == "Y1"
+
+
+@pytest.mark.parametrize(
+    ("speciality", "track", "level", "expected_error"),
+    [
+        ("INFORMATIQUE", "ING", "Y2", "level"),
+        ("MATH", "ING", "Y1", "track"),
+        ("INFORMATIQUE", "LMD", "Y1", "level"),
+    ],
+)
+def test_otp_request_rejects_invalid_program_level_combinations(
+    speciality, track, level, expected_error
+):
+    cleaned, errors = validate_otp_request(
+        _otp_payload(speciality=speciality, track=track, level=level)
+    )
+    assert cleaned is None
+    assert expected_error in errors

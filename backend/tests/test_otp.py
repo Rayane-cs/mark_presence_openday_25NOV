@@ -169,11 +169,32 @@ def test_request_and_verify_sends_only_otp_and_consumes_challenge(tmp_path, monk
         assert challenge.full_name is None
         assert challenge.registration_number is None
         assert challenge.speciality is None
+        assert challenge.track is None
+        assert challenge.level is None
         assert challenge.email is None
         assert challenge.code_hmac == "0" * 64
 
     assert app.test_client().post("/api/attendance").status_code == 404
     assert app.test_client().post("/api/admin/emails/retry").status_code == 404
+
+
+def test_otp_request_and_verify_persist_ing_first_year(tmp_path, monkeypatch):
+    app, session_factory = _make_app(tmp_path)
+    sent = _fake_smtp(monkeypatch)
+    client, requested = _start_challenge(app, _request_body(track="ING"))
+
+    assert requested.status_code == 200
+    with session_factory() as session:
+        challenge = session.scalar(select(OtpChallenge))
+        assert challenge.track == "ING"
+        assert challenge.level == "Y1"
+
+    verified = _verify(client, requested.get_json()["challenge_id"], _code(sent[0]))
+    assert verified.status_code == 200
+    with session_factory() as session:
+        attendance = session.scalar(select(Attendance))
+        assert attendance.track == "ING"
+        assert attendance.level == "Y1"
 
 
 def test_resend_invalidates_previous_code_and_email_hourly_limit_applies(

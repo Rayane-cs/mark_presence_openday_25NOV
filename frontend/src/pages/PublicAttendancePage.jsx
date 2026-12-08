@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import logoUrl from '../assets/logo-icon.webp'
-import { Alert, Card, SelectField, SubmitButton, TextField } from '../components/index.js'
+import {
+  Alert,
+  Card,
+  ChoiceGroup,
+  SelectField,
+  SubmitButton,
+  TextField,
+} from '../components/index.js'
 import {
   ArrowRightIcon,
   CheckIcon,
@@ -11,7 +18,13 @@ import {
 } from '../components/Icons.jsx'
 import { PageShell } from '../components/PageShell.jsx'
 import { ApiError, api } from '../lib/api.js'
-import { SPECIALTY_OPTIONS, validateOtpForm } from '../lib/validation.js'
+import {
+  LMD_LEVEL_OPTIONS,
+  SPECIALTY_OPTIONS,
+  TRACK_OPTIONS,
+  formatLevel,
+  validateOtpForm,
+} from '../lib/validation.js'
 
 const EMPTY_FORM = {
   full_name: '',
@@ -19,11 +32,14 @@ const EMPTY_FORM = {
   email: '',
   event: '',
   speciality: '',
+  track: '',
+  level: '',
   hp: '',
 }
 const OTP_LENGTH = 8
 const FORM_FIELDS = ['full_name', 'registration_number', 'event', 'speciality', 'email']
 const EMAIL_STEP = FORM_FIELDS.indexOf('email') + 1
+const SPECIALITY_STEP = FORM_FIELDS.indexOf('speciality') + 1
 const OTP_STEP = FORM_FIELDS.length + 1
 const SUCCESS_STEP = OTP_STEP + 1
 const COPY = {
@@ -42,6 +58,9 @@ const COPY = {
     event: 'Event',
     closed: 'Registration closed',
     specialty: 'Specialty',
+    program: 'Program',
+    academicLevel: 'Academic level',
+    ingFirstYearOnly: 'ING is currently first year only. The year is set automatically.',
     selectPlaceholder: 'Select an option',
     specialties: {
       INFORMATIQUE: 'Informatique (CS)',
@@ -77,6 +96,8 @@ const COPY = {
       email: 'Enter a valid Gmail address.',
       event: 'Choose an open event.',
       speciality: 'Choose a specialty.',
+      track: 'Choose a program.',
+      level: 'Choose your academic level.',
     },
   },
   ar: {
@@ -94,6 +115,9 @@ const COPY = {
     event: 'الفعالية',
     closed: 'التسجيل مغلق',
     specialty: 'التخصص',
+    program: 'النظام',
+    academicLevel: 'المستوى الدراسي',
+    ingFirstYearOnly: 'برنامج ING يضم حاليًا السنة الأولى فقط، ويتم اختيارها تلقائيًا.',
     selectPlaceholder: 'اختر التخصص',
     specialties: {
       INFORMATIQUE: 'الإعلام الآلي',
@@ -129,6 +153,8 @@ const COPY = {
       email: 'أدخل عنوان Gmail صحيحًا.',
       event: 'اختر فعالية مفتوحة للتسجيل.',
       speciality: 'اختر التخصص.',
+      track: 'اختر النظام الدراسي.',
+      level: 'اختر المستوى الدراسي.',
     },
   },
 }
@@ -263,21 +289,56 @@ export function PublicAttendancePage() {
   function changeField(field) {
     return (event) => {
       const value = event.target.value
-      setForm((current) => ({ ...current, [field]: value }))
+      setForm((current) => {
+        const next = { ...current, [field]: value }
+        if (field === 'speciality') {
+          next.track = value === 'INFORMATIQUE' ? '' : 'LMD'
+          next.level = ''
+        }
+        return next
+      })
       setFieldErrors((current) => {
         const next = { ...current }
         delete next[field]
+        if (field === 'speciality') {
+          delete next.track
+          delete next.level
+        }
         return next
       })
       setStatusMessage('')
     }
   }
 
+  function changeTrack(event) {
+    const track = event.target.value
+    setForm((current) => ({
+      ...current,
+      track,
+      level: track === 'ING' ? 'Y1' : '',
+    }))
+    setFieldErrors((current) => {
+      const next = { ...current }
+      delete next.track
+      delete next.level
+      return next
+    })
+    setStatusMessage('')
+  }
+
   function showFirstFieldError(errors) {
-    const field = FORM_FIELDS.find((name) => errors[name])
+    const field =
+      FORM_FIELDS.find((name) => errors[name]) ||
+      (errors.track || errors.level ? 'speciality' : null)
     if (!field) return
     moveToStep(FORM_FIELDS.indexOf(field) + 1)
-    setFieldErrors({ [field]: copy.fieldErrors[field] || copy.connectionError })
+    setFieldErrors(
+      Object.fromEntries(
+        Object.keys(errors)
+          .filter((name) => copy.fieldErrors[name])
+          .map((name) => [name, copy.fieldErrors[name]]),
+      ),
+    )
   }
 
   async function handleRequestCode() {
@@ -330,10 +391,18 @@ export function PublicAttendancePage() {
       return
     }
 
-    const field = FORM_FIELDS[step - 1]
     const { errors } = validateOtpForm(form, events)
-    if (errors[field]) {
-      setFieldErrors({ [field]: copy.fieldErrors[field] })
+    const stepFields =
+      step === SPECIALITY_STEP
+        ? ['speciality', 'track', 'level']
+        : [FORM_FIELDS[step - 1]]
+    const stepErrors = Object.fromEntries(
+      stepFields
+        .filter((field) => errors[field])
+        .map((field) => [field, copy.fieldErrors[field] || copy.connectionError]),
+    )
+    if (Object.keys(stepErrors).length) {
+      setFieldErrors(stepErrors)
       return
     }
 
@@ -358,6 +427,8 @@ export function PublicAttendancePage() {
         registration_number: form.registration_number,
         email: form.email,
         speciality: form.speciality,
+        track: form.track,
+        level: form.level,
         event_name: selectedEvent?.name || form.event,
       })
       moveToStep(SUCCESS_STEP)
@@ -465,6 +536,16 @@ export function PublicAttendancePage() {
                   <dt>{copy.specialty}</dt>
                   <dd>{copy.specialties[submitted.speciality] || submitted.speciality}</dd>
                 </div>
+                <div className="ib-summary-row">
+                  <dt>{copy.program}</dt>
+                  <dd>{submitted.track}</dd>
+                </div>
+                {submitted.level && (
+                  <div className="ib-summary-row">
+                    <dt>{copy.academicLevel}</dt>
+                    <dd>{formatLevel(submitted.track, submitted.level)}</dd>
+                  </div>
+                )}
                 <div className="ib-summary-row">
                   <dt>{copy.event}</dt>
                   <dd>{submitted.event_name}</dd>
@@ -608,7 +689,7 @@ export function PublicAttendancePage() {
                   {fieldErrors.event && <p className="ib-error-text" role="alert">{fieldErrors.event}</p>}
                 </fieldset>
               )}
-              {step === 4 && (
+              {step === SPECIALITY_STEP && (
                 <SelectField
                   label={copy.specialty}
                   name="speciality"
@@ -624,6 +705,33 @@ export function PublicAttendancePage() {
                   icon={<GraduationIcon size={17} />}
                   required
                 />
+              )}
+              {step === SPECIALITY_STEP && form.speciality === 'INFORMATIQUE' && (
+                <ChoiceGroup
+                  legend={copy.program}
+                  name="track"
+                  value={form.track}
+                  onChange={changeTrack}
+                  options={TRACK_OPTIONS}
+                  error={fieldErrors.track}
+                  required
+                  disabled={isSubmitting}
+                />
+              )}
+              {step === SPECIALITY_STEP && form.track === 'LMD' && (
+                <ChoiceGroup
+                  legend={copy.academicLevel}
+                  name="level"
+                  value={form.level}
+                  onChange={changeField('level')}
+                  options={LMD_LEVEL_OPTIONS}
+                  error={fieldErrors.level}
+                  required
+                  disabled={isSubmitting}
+                />
+              )}
+              {step === SPECIALITY_STEP && form.track === 'ING' && (
+                <p className="ib-hint" role="status">{copy.ingFirstYearOnly}</p>
               )}
               {step === EMAIL_STEP && (
                 <TextField
