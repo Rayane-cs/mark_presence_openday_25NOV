@@ -126,6 +126,34 @@ describe('OTP form validation', () => {
 })
 
 describe('Public OTP registration flow', () => {
+  it('switches to Arabic RTL and includes the selected language in the OTP request', async () => {
+    const { calls } = setupApi()
+    const { container } = renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Switch to Arabic' }))
+    expect(container.querySelector('.ib-page')).toHaveAttribute('lang', 'ar')
+    expect(container.querySelector('.ib-page')).toHaveAttribute('dir', 'rtl')
+    expect(screen.getByRole('heading', { name: 'التسجيل في اليوم المفتوح' })).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/الاسم الكامل/), {
+      target: { value: 'Amine Benali' },
+    })
+    fireEvent.change(screen.getByLabelText(/رقم التسجيل/), {
+      target: { value: '2025123456' },
+    })
+    fireEvent.click(screen.getByRole('radio', { name: /Game Jam/ }))
+    fireEvent.click(screen.getByLabelText(/التخصص/))
+    fireEvent.click(await screen.findByRole('option', { name: 'الإعلام الآلي' }))
+    fireEvent.change(screen.getByLabelText(/عنوان Gmail/), {
+      target: { value: 'student123@gmail.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'إرسال رمز التحقق' }))
+
+    expect(await screen.findByRole('heading', { name: 'تحقق من بريدك الإلكتروني' })).toBeInTheDocument()
+    const request = calls.find(({ path }) => path.endsWith('/otp/request'))
+    expect(decodeRequestBody(request.options.body).lang).toBe('ar')
+  })
+
   it('requests a code, accepts a pasted OTP, and confirms without showing a check-in time', async () => {
     const { calls } = setupApi()
     renderPage()

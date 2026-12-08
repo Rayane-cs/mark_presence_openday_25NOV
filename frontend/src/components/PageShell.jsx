@@ -8,12 +8,15 @@ export function PageShell({
   narrow = false,
   headerSubtitle = null,
   showFooter = true,
+  lang = 'en',
   children,
 }) {
   const layoutVariant = narrow ? 'narrow' : variant
+  const isArabic = lang === 'ar'
+  const eventDate = isArabic ? '9 ديسمبر 2026' : EVENT_INFO.date
 
   return (
-    <div className={`ib-page ib-page--${layoutVariant}`}>
+    <div className={`ib-page ib-page--${layoutVariant}`} lang={lang} dir={isArabic ? 'rtl' : 'ltr'}>
       {layoutVariant !== 'auth' && (
         <header className="ib-header">
           <div className={`ib-header-inner ${layoutVariant === 'wide' ? 'ib-container--wide' : ''}`.trim()}>
@@ -36,7 +39,7 @@ export function PageShell({
               <CalendarIcon size={15} />
               <span>{EVENT_INFO.name}</span>
               <span aria-hidden="true">&middot;</span>
-              <time>{EVENT_INFO.date}</time>
+              <time>{eventDate}</time>
             </p>
           </div>
         </header>
@@ -48,7 +51,9 @@ export function PageShell({
         <footer className="ib-footer">
           <div className={`ib-footer-inner ${layoutVariant === 'wide' ? 'ib-container--wide' : ''}`.trim()}>
             <span>
-              InfoBrains Scientific Club &middot; {EVENT_INFO.name} ({EVENT_INFO.date})
+              {isArabic ? 'النادي العلمي InfoBrains' : 'InfoBrains Scientific Club'}
+              {' · '}
+              {EVENT_INFO.name} ({eventDate})
             </span>
           </div>
         </footer>

@@ -15,35 +15,121 @@ const EMPTY_FORM = {
   hp: '',
 }
 const OTP_LENGTH = 8
-const FIELD_MESSAGES = {
-  full_name: 'Enter a name using letters and single spaces.',
-  registration_number: 'Enter 6 to 20 ASCII digits.',
-  email: 'Enter a valid Gmail address.',
-  event: 'Choose an open event.',
-  speciality: 'Choose a specialty.',
-  invalid_full_name: 'Enter a name using letters and single spaces.',
-  invalid_registration_number: 'Enter 6 to 20 ASCII digits.',
-  invalid_email: 'Enter a valid Gmail address.',
-  invalid_event: 'Choose an open event.',
-  invalid_speciality: 'Choose a specialty.',
+const COPY = {
+  en: {
+    language: 'العربية',
+    heading: 'Open Day registration',
+    stepLabel: (step) => `Step ${step} of 3`,
+    stepDetails: '1. Details',
+    stepCode: '2. Email code',
+    configError: 'Registration details could not be loaded. Try again.',
+    reload: 'Reload',
+    fullName: 'Full name',
+    registrationNumber: 'Registration number',
+    email: 'Gmail address',
+    event: 'Event',
+    closed: 'Registration closed',
+    specialty: 'Specialty',
+    selectPlaceholder: 'Select an option',
+    specialties: {
+      INFORMATIQUE: 'Informatique (CS)',
+      MATH: 'Math',
+      PHYS: 'Physique',
+      CHIM: 'Chimie',
+    },
+    sendCode: 'Send verification code',
+    sending: 'Sending code...',
+    otpHeading: 'Check your email',
+    codeSent: (email) => `A verification code was sent to ${email}.`,
+    codeGroup: 'Eight digit verification code',
+    digit: (index) => `Verification digit ${index}`,
+    resendIn: (seconds) => `Resend code in ${seconds}s`,
+    resend: 'Resend code',
+    changeEmail: 'Change email',
+    success: 'Attendance confirmed',
+    newRegistration: 'New registration',
+    leaveEmpty: 'Leave this field empty',
+    connectionError: 'A connection issue occurred. Try again.',
+    rateLimited: 'Too many attempts. Try again in a few minutes.',
+    alreadyRegistered: 'This email or registration number is already registered for this event.',
+    eventClosed: 'Registration for this event is closed.',
+    mailUnavailable: 'Email delivery is unavailable. Try again later.',
+    invalidCode: 'That code is not valid. Check it and try again.',
+    challengeExpired: 'This code has expired. Request a new code.',
+    invalidRequest: 'This request could not be verified. Reload and try again.',
+    fieldErrors: {
+      full_name: 'Enter a name using letters and single spaces.',
+      registration_number: 'Enter 6 to 20 ASCII digits.',
+      email: 'Enter a valid Gmail address.',
+      event: 'Choose an open event.',
+      speciality: 'Choose a specialty.',
+    },
+  },
+  ar: {
+    language: 'English',
+    heading: 'التسجيل في اليوم المفتوح',
+    stepLabel: (step) => `الخطوة ${step} من 3`,
+    stepDetails: '1. المعلومات',
+    stepCode: '2. رمز البريد',
+    configError: 'تعذر تحميل معلومات التسجيل. حاول مرة أخرى.',
+    reload: 'إعادة التحميل',
+    fullName: 'الاسم الكامل',
+    registrationNumber: 'رقم التسجيل',
+    email: 'عنوان Gmail',
+    event: 'الفعالية',
+    closed: 'التسجيل مغلق',
+    specialty: 'التخصص',
+    selectPlaceholder: 'اختر التخصص',
+    specialties: {
+      INFORMATIQUE: 'الإعلام الآلي',
+      MATH: 'الرياضيات',
+      PHYS: 'الفيزياء',
+      CHIM: 'الكيمياء',
+    },
+    sendCode: 'إرسال رمز التحقق',
+    sending: 'جارٍ إرسال الرمز...',
+    otpHeading: 'تحقق من بريدك الإلكتروني',
+    codeSent: (email) => `أُرسل رمز التحقق إلى ${email}.`,
+    codeGroup: 'رمز تحقق من ثمانية أرقام',
+    digit: (index) => `رقم التحقق ${index}`,
+    resendIn: (seconds) => `إعادة إرسال الرمز بعد ${seconds} ث`,
+    resend: 'إعادة إرسال الرمز',
+    changeEmail: 'تغيير البريد الإلكتروني',
+    success: 'تم تأكيد التسجيل',
+    newRegistration: 'تسجيل جديد',
+    leaveEmpty: 'اترك هذا الحقل فارغًا',
+    connectionError: 'حدثت مشكلة في الاتصال. حاول مرة أخرى.',
+    rateLimited: 'محاولات كثيرة. حاول مرة أخرى بعد بضع دقائق.',
+    alreadyRegistered: 'هذا البريد أو رقم التسجيل مسجل مسبقًا في هذه الفعالية.',
+    eventClosed: 'التسجيل في هذه الفعالية مغلق.',
+    mailUnavailable: 'خدمة البريد غير متاحة. حاول مرة أخرى لاحقًا.',
+    invalidCode: 'الرمز غير صحيح. تحقق منه وحاول مرة أخرى.',
+    challengeExpired: 'انتهت صلاحية الرمز. اطلب رمزًا جديدًا.',
+    invalidRequest: 'تعذر التحقق من الطلب. أعد تحميل الصفحة وحاول مرة أخرى.',
+    fieldErrors: {
+      full_name: 'أدخل اسمًا بالحروف والمسافات المفردة فقط.',
+      registration_number: 'أدخل رقم تسجيل من 6 إلى 20 رقمًا.',
+      email: 'أدخل عنوان Gmail صحيحًا.',
+      event: 'اختر فعالية مفتوحة للتسجيل.',
+      speciality: 'اختر التخصص.',
+    },
+  },
 }
 
-function apiMessage(error) {
-  if (!(error instanceof ApiError)) return 'A connection issue occurred. Try again.'
+function apiMessage(error, copy) {
+  if (!(error instanceof ApiError)) return copy.connectionError
   if (error.status === 429 || error.code === 'rate_limited') {
-    return 'Too many attempts. Try again in a few minutes.'
+    return copy.rateLimited
   }
-  if (error.code === 'already_registered') {
-    return 'This email or registration number is already registered for this event.'
-  }
-  if (error.code === 'event_closed') return 'Registration for this event is closed.'
-  if (error.code === 'mail_unavailable') return 'Email delivery is unavailable. Try again later.'
-  if (error.code === 'invalid_code') return 'That code is not valid. Check it and try again.'
+  if (error.code === 'already_registered') return copy.alreadyRegistered
+  if (error.code === 'event_closed') return copy.eventClosed
+  if (error.code === 'mail_unavailable') return copy.mailUnavailable
+  if (error.code === 'invalid_code') return copy.invalidCode
   if (error.code === 'challenge_expired' || error.code === 'invalid_challenge') {
-    return 'This code has expired. Request a new code.'
+    return copy.challengeExpired
   }
-  if (error.code === 'invalid_request') return 'This request could not be verified. Reload and try again.'
-  return 'A connection issue occurred. Try again.'
+  if (error.code === 'invalid_request') return copy.invalidRequest
+  return copy.connectionError
 }
 
 function maskEmail(email) {
@@ -51,10 +137,26 @@ function maskEmail(email) {
   return `${local.slice(0, 2)}${'*'.repeat(Math.max(2, local.length - 2))}@${domain}`
 }
 
+function LanguageToggle({ lang, onChange }) {
+  return (
+    <button
+      type="button"
+      className="ib-language-toggle"
+      aria-label={lang === 'en' ? 'Switch to Arabic' : 'التبديل إلى الإنجليزية'}
+      aria-pressed={lang === 'ar'}
+      onClick={onChange}
+    >
+      {COPY[lang].language}
+    </button>
+  )
+}
+
 export function PublicAttendancePage() {
+  const [lang, setLang] = useState('en')
+  const copy = COPY[lang]
   const [events, setEvents] = useState([])
   const [formToken, setFormToken] = useState('')
-  const [configError, setConfigError] = useState('')
+  const [configError, setConfigError] = useState(false)
   const [form, setForm] = useState(EMPTY_FORM)
   const [fieldErrors, setFieldErrors] = useState({})
   const [step, setStep] = useState(1)
@@ -72,9 +174,9 @@ export function PublicAttendancePage() {
       const config = await api.get('/public/config')
       setEvents(Array.isArray(config?.events) ? config.events : [])
       setFormToken(typeof config?.form_token === 'string' ? config.form_token : '')
-      setConfigError('')
+      setConfigError(false)
     } catch {
-      setConfigError('Registration details could not be loaded. Try again.')
+      setConfigError(true)
     }
   }, [])
 
@@ -116,11 +218,13 @@ export function PublicAttendancePage() {
 
     const { cleaned, errors } = validateOtpForm(form, events)
     if (errors && Object.keys(errors).length) {
-      setFieldErrors(errors)
+      setFieldErrors(
+        Object.fromEntries(Object.keys(errors).map((field) => [field, copy.fieldErrors[field]])),
+      )
       return
     }
     if (!formToken) {
-      setStatusMessage('Registration details could not be loaded. Try again.')
+      setStatusMessage(copy.configError)
       return
     }
 
@@ -131,7 +235,7 @@ export function PublicAttendancePage() {
     try {
       const result = await api.post('/otp/request', {
         ...cleaned,
-        lang: 'en',
+        lang,
         form_token: formToken,
         hp: form.hp,
       })
@@ -146,14 +250,14 @@ export function PublicAttendancePage() {
       if (error instanceof ApiError && error.status === 422 && error.fields) {
         setFieldErrors(
           Object.fromEntries(
-            Object.entries(error.fields).map(([field, code]) => [
+            Object.entries(error.fields).map(([field]) => [
               field,
-              FIELD_MESSAGES[code] || FIELD_MESSAGES[field] || 'Check this field.',
+              copy.fieldErrors[field] || copy.connectionError,
             ]),
           ),
         )
       } else {
-        setStatusMessage(apiMessage(error))
+        setStatusMessage(apiMessage(error, copy))
       }
     } finally {
       submittingRef.current = false
@@ -178,7 +282,7 @@ export function PublicAttendancePage() {
       })
       setStep(3)
     } catch (error) {
-      setStatusMessage(apiMessage(error))
+      setStatusMessage(apiMessage(error, copy))
       if (error instanceof ApiError && error.code === 'challenge_expired') {
         setResendRemaining(0)
       }
@@ -223,7 +327,7 @@ export function PublicAttendancePage() {
       setOtpDigits(Array(OTP_LENGTH).fill(''))
       digitRefs.current[0]?.focus()
     } catch (error) {
-      setStatusMessage(apiMessage(error))
+      setStatusMessage(apiMessage(error, copy))
     } finally {
       setIsSubmitting(false)
     }
@@ -250,14 +354,17 @@ export function PublicAttendancePage() {
 
   if (step === 3 && submitted) {
     return (
-      <PageShell narrow>
+      <PageShell narrow lang={lang}>
         <section className="ib-success-stage" aria-labelledby="success-heading">
-          <img src={logoUrl} alt="InfoBrains" width={36} height={36} decoding="async" />
-          <h1 id="success-heading">Attendance confirmed</h1>
+          <div className="ib-public-controls">
+            <img src={logoUrl} alt="InfoBrains" width={36} height={36} decoding="async" />
+            <LanguageToggle lang={lang} onChange={() => setLang((value) => value === 'en' ? 'ar' : 'en')} />
+          </div>
+          <h1 id="success-heading">{copy.success}</h1>
           <p>{submitted.full_name}</p>
           <p>{submitted.event_name}</p>
           <button type="button" className="ib-btn ib-btn--primary ib-btn--full" onClick={resetRegistration}>
-            New registration
+            {copy.newRegistration}
           </button>
         </section>
       </PageShell>
@@ -265,21 +372,24 @@ export function PublicAttendancePage() {
   }
 
   return (
-    <PageShell narrow>
-      <header className="ib-public-brand">
-        <img src={logoUrl} alt="" width={36} height={36} decoding="async" />
-        <span>InfoBrains</span>
-      </header>
-      <Card title="Open Day registration" headingAs="h1" className="ib-form-card">
-        <div className="ib-step-indicator" aria-label={`Step ${step} of 3`}>
-          <span aria-current={step === 1 ? 'step' : undefined}>1. Details</span>
-          <span aria-current={step === 2 ? 'step' : undefined}>2. Email code</span>
+    <PageShell narrow lang={lang}>
+      <div className="ib-public-controls">
+        <div className="ib-public-brand">
+          <img src={logoUrl} alt="" width={36} height={36} decoding="async" />
+          <span>InfoBrains</span>
+        </div>
+        <LanguageToggle lang={lang} onChange={() => setLang((value) => value === 'en' ? 'ar' : 'en')} />
+      </div>
+      <Card title={copy.heading} headingAs="h1" className="ib-form-card">
+        <div className="ib-step-indicator" aria-label={copy.stepLabel(step)}>
+          <span aria-current={step === 1 ? 'step' : undefined}>{copy.stepDetails}</span>
+          <span aria-current={step === 2 ? 'step' : undefined}>{copy.stepCode}</span>
         </div>
         <div className="ib-live-region" aria-live="polite">
           {statusMessage && <Alert variant="error">{statusMessage}</Alert>}
           {configError && (
             <Alert variant="error">
-              {configError} <button type="button" onClick={refreshConfig}>Reload</button>
+              {copy.configError} <button type="button" onClick={refreshConfig}>{copy.reload}</button>
             </Alert>
           )}
         </div>
@@ -287,7 +397,7 @@ export function PublicAttendancePage() {
         {step === 1 ? (
           <form className="ib-form" onSubmit={handleRequestCode} noValidate>
             <div className="ib-honeypot" aria-hidden="true">
-              <label htmlFor="hp">Leave this field empty</label>
+              <label htmlFor="hp">{copy.leaveEmpty}</label>
               <input
                 id="hp"
                 name="hp"
@@ -299,7 +409,7 @@ export function PublicAttendancePage() {
               />
             </div>
             <TextField
-              label="Full name"
+              label={copy.fullName}
               name="full_name"
               value={form.full_name}
               onChange={changeField('full_name')}
@@ -312,7 +422,7 @@ export function PublicAttendancePage() {
               required
             />
             <TextField
-              label="Registration number"
+              label={copy.registrationNumber}
               name="registration_number"
               value={form.registration_number}
               onChange={changeField('registration_number')}
@@ -326,7 +436,7 @@ export function PublicAttendancePage() {
               required
             />
             <fieldset className="ib-event-options" disabled={isSubmitting || Boolean(configError)}>
-              <legend>Event</legend>
+              <legend>{copy.event}</legend>
               {events.map((event) => (
                 <label key={event.slug} className={!event.active ? 'ib-event-option is-closed' : 'ib-event-option'}>
                   <input
@@ -338,24 +448,28 @@ export function PublicAttendancePage() {
                     onChange={changeField('event')}
                   />
                   <span>{event.name}</span>
-                  {!event.active && <small>Registration closed</small>}
+                  {!event.active && <small>{copy.closed}</small>}
                 </label>
               ))}
               {fieldErrors.event && <p className="ib-error-text" role="alert">{fieldErrors.event}</p>}
             </fieldset>
             <SelectField
-              label="Specialty"
+              label={copy.specialty}
               name="speciality"
               value={form.speciality}
               onChange={changeField('speciality')}
-              options={SPECIALTY_OPTIONS}
+              options={SPECIALTY_OPTIONS.map((option) => ({
+                ...option,
+                label: copy.specialties[option.value],
+              }))}
+              placeholder={copy.selectPlaceholder}
               error={fieldErrors.speciality}
               disabled={isSubmitting}
               icon={<GraduationIcon size={17} />}
               required
             />
             <TextField
-              label="Gmail address"
+              label={copy.email}
               name="email"
               type="email"
               value={form.email}
@@ -370,24 +484,24 @@ export function PublicAttendancePage() {
             />
             <SubmitButton
               loading={isSubmitting}
-              loadingText="Sending code..."
+              loadingText={copy.sending}
               trailingIcon={<ArrowRightIcon size={17} />}
               fullWidth
               disabled={Boolean(configError) || !formToken}
             >
-              Send verification code
+              {copy.sendCode}
             </SubmitButton>
           </form>
         ) : (
           <section className="ib-otp-step" aria-labelledby="otp-heading">
-            <h2 id="otp-heading">Check your email</h2>
-            <p>A verification code was sent to {maskEmail(form.email)}.</p>
-            <div className="ib-otp-inputs" role="group" aria-label="Eight digit verification code">
+            <h2 id="otp-heading">{copy.otpHeading}</h2>
+            <p>{copy.codeSent(maskEmail(form.email))}</p>
+            <div className="ib-otp-inputs" role="group" aria-label={copy.codeGroup}>
               {otpDigits.map((digit, index) => (
                 <input
                   key={index}
                   ref={(element) => { digitRefs.current[index] = element }}
-                  aria-label={`Verification digit ${index + 1}`}
+                  aria-label={copy.digit(index + 1)}
                   type="text"
                   inputMode="numeric"
                   autoComplete={index === 0 ? 'one-time-code' : 'off'}
@@ -407,10 +521,10 @@ export function PublicAttendancePage() {
             </div>
             <div className="ib-otp-actions">
               <button type="button" onClick={handleResend} disabled={Boolean(resendRemaining) || isSubmitting}>
-                {resendRemaining ? `Resend code in ${resendRemaining}s` : 'Resend code'}
+                {resendRemaining ? copy.resendIn(resendRemaining) : copy.resend}
               </button>
               <button type="button" onClick={changeEmail} disabled={isSubmitting}>
-                Change email
+                {copy.changeEmail}
               </button>
             </div>
           </section>

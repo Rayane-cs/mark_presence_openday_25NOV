@@ -923,9 +923,20 @@
   gap: var(--space-2);
 }
 
-.ib-public-brand {
+.ib-public-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   margin-block-end: var(--space-4);
+}
+
+.ib-public-brand {
   font-weight: 700;
+}
+
+.ib-language-toggle {
+  min-block-size: 44px;
 }
 
 .ib-step-indicator,
@@ -962,6 +973,7 @@
 
 .ib-otp-inputs {
   justify-content: center;
+  gap: var(--space-1);
   margin-block: var(--space-4);
 }
 
@@ -995,6 +1007,28 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-4);
+}
+
+[dir='rtl'] .ib-input-icon {
+  right: 0.85rem;
+  left: auto;
+}
+
+[dir='rtl'] .ib-input--with-icon {
+  padding-right: 2.55rem;
+  padding-left: 0.8rem;
+}
+
+[dir='rtl'] .ib-select-chevron {
+  right: auto;
+  left: 0.85rem;
+}
+
+@media (max-width: 420px) {
+  .ib-otp-inputs input {
+    inline-size: 2rem;
+    block-size: 2.5rem;
+  }
 }
 
 .ib-success-emblem {
