@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Badge } from '@/components/ui/badge.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import {
@@ -103,6 +103,10 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
   const requestSeqRef = useRef(0)
   const highlightTimersRef = useRef([])
   const mountedRef = useRef(true)
+  const tableRef = useRef(null)
+  const previousRowPositionsRef = useRef(new Map())
+  const sortAnimationsRef = useRef(new Map())
+  const pendingSortAnimationRef = useRef(false)
 
   useEffect(() => {
     mountedRef.current = true
@@ -110,8 +114,58 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
       mountedRef.current = false
       highlightTimersRef.current.forEach((id) => clearTimeout(id))
       highlightTimersRef.current = []
+      sortAnimationsRef.current.forEach((animation) => animation.cancel())
+      sortAnimationsRef.current.clear()
     }
   }, [])
+
+  useLayoutEffect(() => {
+    const rows = tableRef.current?.querySelectorAll('[data-sort-row-id]') || []
+    const previousPositions = previousRowPositionsRef.current
+    const currentPositions = new Map()
+    const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+    rows.forEach((row) => {
+      const id = row.dataset.sortRowId
+      const position = row.getBoundingClientRect()
+      currentPositions.set(id, position)
+
+      const previousAnimation = sortAnimationsRef.current.get(id)
+      if (pendingSortAnimationRef.current) {
+        previousAnimation?.cancel()
+        sortAnimationsRef.current.delete(id)
+      }
+
+      const previousPosition = previousPositions.get(id)
+      if (
+        pendingSortAnimationRef.current &&
+        previousPosition &&
+        !prefersReducedMotion &&
+        typeof row.animate === 'function'
+      ) {
+        const x = previousPosition.left - position.left
+        const y = previousPosition.top - position.top
+        if (x || y) {
+          const animation = row.animate(
+            [
+              { transform: `translate(${x}px, ${y}px)` },
+              { transform: 'translate(0, 0)' },
+            ],
+            { duration: 350, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+          )
+          sortAnimationsRef.current.set(id, animation)
+          animation.onfinish = () => {
+            if (sortAnimationsRef.current.get(id) === animation) {
+              sortAnimationsRef.current.delete(id)
+            }
+          }
+        }
+      }
+    })
+
+    previousRowPositionsRef.current = currentPositions
+    pendingSortAnimationRef.current = false
+  }, [items])
 
   // Debounce search query and reset to page 1.
   useEffect(() => {
@@ -528,7 +582,10 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
             name="filter_sort"
             value={sort}
             onChange={(e) => {
-              setSort(e.target.value)
+              if (e.target.value !== sort) {
+                pendingSortAnimationRef.current = true
+                setSort(e.target.value)
+              }
               setPage(1)
             }}
             options={SORT_OPTIONS}
@@ -551,7 +608,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
             }
           />
         ) : (
-          <div className="ib-table-scroll">
+          <div ref={tableRef} className="ib-table-scroll">
             <Table className="ib-data-table">
               <TableHeader>
                 <TableRow>
@@ -572,6 +629,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
                   return (
                     <TableRow
                       key={row.id}
+                      data-sort-row-id={row.id}
                       className={`ib-table-row ${isNew ? 'ib-table-row--new' : ''}`.trim()}
                       onClick={() => handleOpenDetail(row.id)}
                     >

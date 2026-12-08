@@ -177,6 +177,7 @@ export function PublicAttendancePage() {
   const [form, setForm] = useState(EMPTY_FORM)
   const [fieldErrors, setFieldErrors] = useState({})
   const [step, setStep] = useState(1)
+  const [slideDirection, setSlideDirection] = useState('forward')
   const [challengeId, setChallengeId] = useState('')
   const [otpDigits, setOtpDigits] = useState(Array(OTP_LENGTH).fill(''))
   const [resendRemaining, setResendRemaining] = useState(0)
@@ -185,6 +186,49 @@ export function PublicAttendancePage() {
   const [submitted, setSubmitted] = useState(null)
   const digitRefs = useRef([])
   const submittingRef = useRef(false)
+
+  function moveToStep(nextStep) {
+    if (nextStep !== step) {
+      setSlideDirection(nextStep < step ? 'back' : 'forward')
+      setStep(nextStep)
+    }
+  }
+
+  function handleMagneticPointer(event) {
+    if (
+      event.pointerType !== 'mouse' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) return
+
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const x = ((event.clientX - bounds.left) / Math.max(bounds.width, 1) - 0.5) * 8
+    const y = ((event.clientY - bounds.top) / Math.max(bounds.height, 1) - 0.5) * 8
+    event.currentTarget.style.setProperty('--magnetic-x', `${x}px`)
+    event.currentTarget.style.setProperty('--magnetic-y', `${y}px`)
+  }
+
+  function resetMagneticPointer(event) {
+    event.currentTarget.style.setProperty('--magnetic-x', '0px')
+    event.currentTarget.style.setProperty('--magnetic-y', '0px')
+  }
+
+  function handleEventSpotlight(event) {
+    if (
+      event.pointerType !== 'mouse' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) return
+
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const x = ((event.clientX - bounds.left) / Math.max(bounds.width, 1)) * 100
+    const y = ((event.clientY - bounds.top) / Math.max(bounds.height, 1)) * 100
+    event.currentTarget.style.setProperty('--spotlight-x', `${x}%`)
+    event.currentTarget.style.setProperty('--spotlight-y', `${y}%`)
+  }
+
+  function resetEventSpotlight(event) {
+    event.currentTarget.style.removeProperty('--spotlight-x')
+    event.currentTarget.style.removeProperty('--spotlight-y')
+  }
 
   const refreshConfig = useCallback(async () => {
     try {
@@ -232,7 +276,7 @@ export function PublicAttendancePage() {
   function showFirstFieldError(errors) {
     const field = FORM_FIELDS.find((name) => errors[name])
     if (!field) return
-    setStep(FORM_FIELDS.indexOf(field) + 1)
+    moveToStep(FORM_FIELDS.indexOf(field) + 1)
     setFieldErrors({ [field]: copy.fieldErrors[field] || copy.connectionError })
   }
 
@@ -264,7 +308,7 @@ export function PublicAttendancePage() {
       setChallengeId(result.challenge_id)
       setOtpDigits(Array(OTP_LENGTH).fill(''))
       setResendRemaining(result.resend_after)
-      setStep(OTP_STEP)
+      moveToStep(OTP_STEP)
       setStatusMessage('')
       window.setTimeout(() => digitRefs.current[0]?.focus(), 0)
     } catch (error) {
@@ -295,7 +339,7 @@ export function PublicAttendancePage() {
 
     setFieldErrors({})
     setStatusMessage('')
-    setStep(step + 1)
+    moveToStep(step + 1)
   }
 
   async function verifyCode(code) {
@@ -316,7 +360,7 @@ export function PublicAttendancePage() {
         speciality: form.speciality,
         event_name: selectedEvent?.name || form.event,
       })
-      setStep(SUCCESS_STEP)
+      moveToStep(SUCCESS_STEP)
     } catch (error) {
       setStatusMessage(apiMessage(error, copy))
       if (error instanceof ApiError && error.code === 'challenge_expired') {
@@ -370,7 +414,7 @@ export function PublicAttendancePage() {
   }
 
   function changeEmail() {
-    setStep(EMAIL_STEP)
+    moveToStep(EMAIL_STEP)
     setChallengeId('')
     setOtpDigits(Array(OTP_LENGTH).fill(''))
     setResendRemaining(0)
@@ -385,7 +429,7 @@ export function PublicAttendancePage() {
     setOtpDigits(Array(OTP_LENGTH).fill(''))
     setResendRemaining(0)
     setStatusMessage('')
-    setStep(1)
+    moveToStep(1)
   }
 
   if (step === SUCCESS_STEP && submitted) {
@@ -426,7 +470,13 @@ export function PublicAttendancePage() {
                   <dd>{submitted.event_name}</dd>
                 </div>
               </dl>
-              <SubmitButton fullWidth onClick={resetRegistration}>
+              <SubmitButton
+                fullWidth
+                className="ib-btn--magnetic"
+                onPointerMove={handleMagneticPointer}
+                onPointerLeave={resetMagneticPointer}
+                onClick={resetRegistration}
+              >
                 {copy.newRegistration}
               </SubmitButton>
             </div>
@@ -447,8 +497,27 @@ export function PublicAttendancePage() {
       </div>
       <Card title={copy.heading} headingAs="h1" className="ib-form-card">
         <div className="ib-step-indicator" aria-label={copy.stepLabel(step)}>
-          <span>{copy.stepLabel(step)}</span>
-          <span aria-current="step">{copy.steps[step - 1]}</span>
+          <div className="ib-step-indicator__labels">
+            <span>{copy.stepLabel(step)}</span>
+            <span aria-current="step">{copy.steps[step - 1]}</span>
+          </div>
+          <div
+            className="ib-step-progress"
+            role="progressbar"
+            aria-label={copy.stepLabel(step)}
+            aria-valuemin={1}
+            aria-valuemax={OTP_STEP}
+            aria-valuenow={step}
+            aria-valuetext={`${copy.steps[step - 1]}, ${copy.stepLabel(step)}`}
+          >
+            <span
+              className="ib-step-progress__fill"
+              style={{
+                transform: `scaleX(${step / OTP_STEP})`,
+                transformOrigin: lang === 'ar' ? 'right' : 'left',
+              }}
+            />
+          </div>
         </div>
         <div className="ib-live-region" aria-live="polite">
           {statusMessage && <Alert variant="error">{statusMessage}</Alert>}
@@ -473,120 +542,133 @@ export function PublicAttendancePage() {
                 tabIndex={-1}
               />
             </div>
-            {step === 1 && (
-              <TextField
-                label={copy.fullName}
-                name="full_name"
-                value={form.full_name}
-                onChange={changeField('full_name')}
-                maxLength={50}
-                dir="auto"
-                autoComplete="name"
-                error={fieldErrors.full_name}
-                disabled={isSubmitting}
-                icon={<UserIcon size={17} />}
-                required
-              />
-            )}
-            {step === 2 && (
-              <TextField
-                label={copy.registrationNumber}
-                name="registration_number"
-                value={form.registration_number}
-                onChange={changeField('registration_number')}
-                maxLength={20}
-                dir="ltr"
-                inputMode="numeric"
-                autoComplete="off"
-                error={fieldErrors.registration_number}
-                disabled={isSubmitting}
-                icon={<HashIcon size={17} />}
-                required
-              />
-            )}
-            {step === 3 && (
-              <fieldset className="ib-event-options" disabled={isSubmitting || Boolean(configError)}>
-                <legend>{copy.event}</legend>
-                {events.map((event) => (
-                  <label
-                    key={event.slug}
-                    className={[
-                      'ib-event-option',
-                      !event.active && 'is-closed',
-                      form.event === event.slug && 'is-selected',
-                    ].filter(Boolean).join(' ')}
-                  >
-                    <span className="ib-event-option__body">
-                      <input
-                        type="radio"
-                        name="event"
-                        value={event.slug}
-                        checked={form.event === event.slug}
-                        disabled={!event.active}
-                        onChange={changeField('event')}
-                      />
-                      <span>{event.name}</span>
-                    </span>
-                    {!event.active && <small>{copy.closed}</small>}
-                  </label>
-                ))}
-                {fieldErrors.event && <p className="ib-error-text" role="alert">{fieldErrors.event}</p>}
-              </fieldset>
-            )}
-            {step === 4 && (
-              <SelectField
-                label={copy.specialty}
-                name="speciality"
-                value={form.speciality}
-                onChange={changeField('speciality')}
-                options={SPECIALTY_OPTIONS.map((option) => ({
-                  ...option,
-                  label: copy.specialties[option.value],
-                }))}
-                placeholder={copy.selectPlaceholder}
-                error={fieldErrors.speciality}
-                disabled={isSubmitting}
-                icon={<GraduationIcon size={17} />}
-                required
-              />
-            )}
-            {step === EMAIL_STEP && (
-              <TextField
-                label={copy.email}
-                name="email"
-                type="email"
-                value={form.email}
-                onChange={changeField('email')}
-                maxLength={254}
-                dir="ltr"
-                autoComplete="email"
-                error={fieldErrors.email}
-                disabled={isSubmitting}
-                icon={<MailIcon size={17} />}
-                required
-              />
-            )}
-            <div className="ib-form-actions">
-              <SubmitButton
-                loading={isSubmitting}
-                loadingText={copy.sending}
-                trailingIcon={<ArrowRightIcon size={17} />}
-                fullWidth
-                disabled={step === EMAIL_STEP && (Boolean(configError) || !formToken)}
-              >
-                {step === EMAIL_STEP ? copy.sendCode : copy.next}
-              </SubmitButton>
-              {step > 1 && (
-                <SubmitButton
-                  type="button"
-                  variant="secondary"
-                  fullWidth
+            <div
+              key={step}
+              className={`ib-step-panel ib-step-panel--${slideDirection}`}
+            >
+              {step === 1 && (
+                <TextField
+                  label={copy.fullName}
+                  name="full_name"
+                  value={form.full_name}
+                  onChange={changeField('full_name')}
+                  maxLength={50}
+                  dir="auto"
+                  autoComplete="name"
+                  error={fieldErrors.full_name}
                   disabled={isSubmitting}
-                  onClick={() => setStep(step - 1)}
-                >
-                  {copy.back}
-                </SubmitButton>
+                  icon={<UserIcon size={17} />}
+                  required
+                />
               )}
+              {step === 2 && (
+                <TextField
+                  label={copy.registrationNumber}
+                  name="registration_number"
+                  value={form.registration_number}
+                  onChange={changeField('registration_number')}
+                  maxLength={20}
+                  dir="ltr"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  error={fieldErrors.registration_number}
+                  disabled={isSubmitting}
+                  icon={<HashIcon size={17} />}
+                  required
+                />
+              )}
+              {step === 3 && (
+                <fieldset className="ib-event-options" disabled={isSubmitting || Boolean(configError)}>
+                  <legend>{copy.event}</legend>
+                  {events.map((event) => (
+                    <label
+                      key={event.slug}
+                      className={[
+                        'ib-event-option',
+                        !event.active && 'is-closed',
+                        form.event === event.slug && 'is-selected',
+                      ].filter(Boolean).join(' ')}
+                      onPointerMove={handleEventSpotlight}
+                      onPointerLeave={resetEventSpotlight}
+                    >
+                      <span className="ib-event-option__body">
+                        <input
+                          type="radio"
+                          name="event"
+                          value={event.slug}
+                          checked={form.event === event.slug}
+                          disabled={!event.active}
+                          onChange={changeField('event')}
+                        />
+                        <span>{event.name}</span>
+                      </span>
+                      {!event.active && <small>{copy.closed}</small>}
+                    </label>
+                  ))}
+                  {fieldErrors.event && <p className="ib-error-text" role="alert">{fieldErrors.event}</p>}
+                </fieldset>
+              )}
+              {step === 4 && (
+                <SelectField
+                  label={copy.specialty}
+                  name="speciality"
+                  value={form.speciality}
+                  onChange={changeField('speciality')}
+                  options={SPECIALTY_OPTIONS.map((option) => ({
+                    ...option,
+                    label: copy.specialties[option.value],
+                  }))}
+                  placeholder={copy.selectPlaceholder}
+                  error={fieldErrors.speciality}
+                  disabled={isSubmitting}
+                  icon={<GraduationIcon size={17} />}
+                  required
+                />
+              )}
+              {step === EMAIL_STEP && (
+                <TextField
+                  label={copy.email}
+                  name="email"
+                  type="email"
+                  value={form.email}
+                  onChange={changeField('email')}
+                  maxLength={254}
+                  dir="ltr"
+                  autoComplete="email"
+                  error={fieldErrors.email}
+                  disabled={isSubmitting}
+                  icon={<MailIcon size={17} />}
+                  required
+                />
+              )}
+              <div className="ib-form-actions">
+                <SubmitButton
+                  loading={isSubmitting}
+                  loadingText={copy.sending}
+                  trailingIcon={<ArrowRightIcon size={17} />}
+                  className="ib-btn--magnetic"
+                  onPointerMove={handleMagneticPointer}
+                  onPointerLeave={resetMagneticPointer}
+                  fullWidth
+                  disabled={step === EMAIL_STEP && (Boolean(configError) || !formToken)}
+                >
+                  {step === EMAIL_STEP ? copy.sendCode : copy.next}
+                </SubmitButton>
+                {step > 1 && (
+                  <SubmitButton
+                    type="button"
+                    variant="secondary"
+                    fullWidth
+                    disabled={isSubmitting}
+                    className="ib-btn--magnetic"
+                    onPointerMove={handleMagneticPointer}
+                    onPointerLeave={resetMagneticPointer}
+                    onClick={() => moveToStep(step - 1)}
+                  >
+                    {copy.back}
+                  </SubmitButton>
+                )}
+              </div>
             </div>
           </form>
         ) : (

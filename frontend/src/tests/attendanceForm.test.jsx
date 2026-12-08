@@ -135,10 +135,23 @@ describe('Public OTP registration flow', () => {
     const { container } = renderPage()
 
     expect(await screen.findByLabelText(/Full name/i)).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
     expect(screen.queryByLabelText(/Registration number/i)).not.toBeInTheDocument()
     expect(container.querySelector('.ib-event-meta')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    const nextButton = screen.getByRole('button', { name: 'Next' })
+    Object.defineProperty(nextButton, 'getBoundingClientRect', {
+      value: () => ({ left: 0, top: 0, width: 100, height: 40 }),
+    })
+    fireEvent.pointerMove(nextButton, {
+      pointerType: 'mouse',
+      clientX: 75,
+      clientY: 20,
+    })
+    expect(nextButton.style.getPropertyValue('--magnetic-x')).toBe('2px')
+    fireEvent.pointerLeave(nextButton)
+    expect(nextButton.style.getPropertyValue('--magnetic-x')).toBe('0px')
+    fireEvent.click(nextButton)
     expect(await screen.findByText('Enter a name using letters and single spaces.')).toBeInTheDocument()
     expect(screen.queryByLabelText(/Registration number/i)).not.toBeInTheDocument()
 
@@ -146,6 +159,7 @@ describe('Public OTP registration flow', () => {
       target: { value: 'Amine Benali' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2')
     fireEvent.change(screen.getByLabelText(/Registration number/i), {
       target: { value: '2025123456' },
     })
@@ -154,6 +168,15 @@ describe('Public OTP registration flow', () => {
 
     const eventCards = container.querySelectorAll('.ib-event-option')
     expect(eventCards).toHaveLength(2)
+    Object.defineProperty(eventCards[0], 'getBoundingClientRect', {
+      value: () => ({ left: 0, top: 0, width: 100, height: 40 }),
+    })
+    fireEvent.pointerMove(eventCards[0], {
+      pointerType: 'mouse',
+      clientX: 25,
+      clientY: 10,
+    })
+    expect(eventCards[0].style.getPropertyValue('--spotlight-x')).toBe('25%')
     expect(screen.getByRole('radio', { name: 'Game Jam' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /Huawei ICT/ })).toBeInTheDocument()
     expect(container.querySelector('.ib-event-option__image')).toBeNull()
@@ -165,6 +188,8 @@ describe('Public OTP registration flow', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(screen.getByLabelText(/Registration number/i)).toHaveValue('2025123456')
+    expect(container.querySelector('.ib-step-panel')).toHaveClass('ib-step-panel--back')
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2')
     expect(screen.queryByLabelText(/Full name/i)).not.toBeInTheDocument()
   })
 

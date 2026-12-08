@@ -435,3 +435,69 @@ describe('Admin event settings and registration flags', () => {
     expect(decodeRequestBody(flagUpdate.opts.body)).toEqual({ status: 'spam' })
   })
 })
+
+describe('Admin sorting motion', () => {
+  it('animates rows into their new positions when the sort order changes', async () => {
+    let order = 'desc'
+    const fetchMock = vi.fn((url) => {
+      const path = String(url)
+      if (path.endsWith('/admin/me')) return jsonResponse({ authenticated: true })
+      if (path.endsWith('/admin/stats')) return jsonResponse(SAMPLE_STATS)
+      if (path.endsWith('/admin/events')) {
+        return jsonResponse({ items: [{ slug: 'game_jam', name: 'Game Jam', active: true }] })
+      }
+      if (path.endsWith('/admin/audit')) return jsonResponse({ items: [] })
+      if (path.includes('/admin/attendances?')) {
+        const items = order === 'asc' ? [ROW_2, ROW_1] : [ROW_1, ROW_2]
+        return jsonResponse({ items, total: items.length })
+      }
+      return jsonResponse({})
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      if (this.dataset?.sortRowId) {
+        const topById = order === 'asc' ? { 1: 50, 2: 0 } : { 1: 0, 2: 50 }
+        const top = topById[this.dataset.sortRowId]
+        return {
+          left: 0,
+          top,
+          right: 500,
+          bottom: top + 48,
+          width: 500,
+          height: 48,
+          x: 0,
+          y: top,
+          toJSON: () => ({}),
+        }
+      }
+      return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) }
+    })
+
+    renderAdmin()
+    await screen.findByText('Sara Khelifi')
+
+    const animations = []
+    document.querySelectorAll('[data-sort-row-id]').forEach((row) => {
+      Object.defineProperty(row, 'animate', {
+        configurable: true,
+        value: vi.fn((keyframes, options) => {
+          const animation = { cancel: vi.fn(), onfinish: null }
+          animations.push({ keyframes, options, animation })
+          return animation
+        }),
+      })
+    })
+
+    order = 'asc'
+    fireEvent.change(screen.getByLabelText(/^Sort$/i), { target: { value: 'asc' } })
+    await waitFor(() => expect(animations).toHaveLength(2))
+    expect(animations[0].options.easing).toBe('cubic-bezier(0.22, 1, 0.36, 1)')
+    expect(animations[0].keyframes[0].transform).not.toBe('translate(0, 0)')
+
+    order = 'desc'
+    fireEvent.change(screen.getByLabelText(/^Sort$/i), { target: { value: 'desc' } })
+    await waitFor(() => expect(animations).toHaveLength(4))
+    expect(animations[0].animation.cancel).toHaveBeenCalledOnce()
+  })
+})
