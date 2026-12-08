@@ -3,7 +3,14 @@ import logoUrl from '../assets/logo-icon.webp'
 import gameJamImage from '../assets/game-jam-event.png'
 import huaweiIctImage from '../assets/huawei-ict-event.png'
 import { Alert, Card, SelectField, SubmitButton, TextField } from '../components/index.js'
-import { ArrowRightIcon, GraduationIcon, HashIcon, MailIcon, UserIcon } from '../components/Icons.jsx'
+import {
+  ArrowRightIcon,
+  CheckIcon,
+  GraduationIcon,
+  HashIcon,
+  MailIcon,
+  UserIcon,
+} from '../components/Icons.jsx'
 import { PageShell } from '../components/PageShell.jsx'
 import { ApiError, api } from '../lib/api.js'
 import { SPECIALTY_OPTIONS, validateOtpForm } from '../lib/validation.js'
@@ -57,7 +64,9 @@ const COPY = {
     resendIn: (seconds) => `Resend code in ${seconds}s`,
     resend: 'Resend code',
     changeEmail: 'Change email',
-    success: 'Attendance confirmed',
+    successHeading: 'Attendance confirmed',
+    successMessage: (event) => `Your attendance has been marked successfully for “${event}”.`,
+    successThanks: (name) => `Thank you, ${name}. Your registration details are below.`,
     newRegistration: 'New registration',
     leaveEmpty: 'Leave this field empty',
     connectionError: 'A connection issue occurred. Try again.',
@@ -107,7 +116,9 @@ const COPY = {
     resendIn: (seconds) => `إعادة إرسال الرمز بعد ${seconds} ث`,
     resend: 'إعادة إرسال الرمز',
     changeEmail: 'تغيير البريد الإلكتروني',
-    success: 'تم تأكيد التسجيل',
+    successHeading: 'تم تأكيد الحضور',
+    successMessage: (event) => `تم تسجيل حضورك بنجاح في فعالية «${event}».`,
+    successThanks: (name) => `شكرًا لك، ${name}. إليك تفاصيل تسجيلك.`,
     newRegistration: 'تسجيل جديد',
     leaveEmpty: 'اترك هذا الحقل فارغًا',
     connectionError: 'حدثت مشكلة في الاتصال. حاول مرة أخرى.',
@@ -306,6 +317,9 @@ export function PublicAttendancePage() {
       const selectedEvent = events.find((item) => item.slug === form.event)
       setSubmitted({
         full_name: result.full_name,
+        registration_number: form.registration_number,
+        email: form.email,
+        speciality: form.speciality,
         event_name: selectedEvent?.name || form.event,
       })
       setStep(SUCCESS_STEP)
@@ -388,12 +402,41 @@ export function PublicAttendancePage() {
             <img src={logoUrl} alt="InfoBrains" width={36} height={36} decoding="async" />
             <LanguageToggle lang={lang} onChange={() => setLang((value) => value === 'en' ? 'ar' : 'en')} />
           </div>
-          <h1 id="success-heading">{copy.success}</h1>
-          <p>{submitted.full_name}</p>
-          <p>{submitted.event_name}</p>
-          <button type="button" className="ib-btn ib-btn--primary ib-btn--full" onClick={resetRegistration}>
-            {copy.newRegistration}
-          </button>
+          <Card className="ib-success-card">
+            <div className="ib-success-content">
+              <div className="ib-success-emblem" aria-hidden="true">
+                <CheckIcon size={30} />
+              </div>
+              <h1 id="success-heading" className="ib-success-title">{copy.successHeading}</h1>
+              <p className="ib-success-message">{copy.successMessage(submitted.event_name)}</p>
+              <p className="ib-success-thanks">{copy.successThanks(submitted.full_name)}</p>
+              <dl className="ib-summary-list ib-success-details">
+                <div className="ib-summary-row">
+                  <dt>{copy.fullName}</dt>
+                  <dd>{submitted.full_name}</dd>
+                </div>
+                <div className="ib-summary-row">
+                  <dt>{copy.registrationNumber}</dt>
+                  <dd dir="ltr">{submitted.registration_number}</dd>
+                </div>
+                <div className="ib-summary-row">
+                  <dt>{copy.email}</dt>
+                  <dd dir="ltr">{submitted.email}</dd>
+                </div>
+                <div className="ib-summary-row">
+                  <dt>{copy.specialty}</dt>
+                  <dd>{copy.specialties[submitted.speciality] || submitted.speciality}</dd>
+                </div>
+                <div className="ib-summary-row">
+                  <dt>{copy.event}</dt>
+                  <dd>{submitted.event_name}</dd>
+                </div>
+              </dl>
+              <SubmitButton fullWidth onClick={resetRegistration}>
+                {copy.newRegistration}
+              </SubmitButton>
+            </div>
+          </Card>
         </section>
       </PageShell>
     )

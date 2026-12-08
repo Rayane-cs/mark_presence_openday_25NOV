@@ -227,8 +227,14 @@ describe('Public OTP registration flow', () => {
     })
 
     expect(await screen.findByRole('heading', { name: 'Attendance confirmed' })).toBeInTheDocument()
+    expect(
+      screen.getByText('Your attendance has been marked successfully for “Game Jam”.'),
+    ).toBeInTheDocument()
     expect(screen.getByText('Amine Benali')).toBeInTheDocument()
     expect(screen.getByText('Game Jam')).toBeInTheDocument()
+    expect(screen.getByText('2025123456')).toBeInTheDocument()
+    expect(screen.getByText('student123@gmail.com')).toBeInTheDocument()
+    expect(screen.getByText('Informatique (CS)')).toBeInTheDocument()
     expect(screen.queryByText(/Checked In|check-in time/i)).not.toBeInTheDocument()
     expect(calls.some(({ path }) => path.endsWith('/otp/verify'))).toBe(true)
 

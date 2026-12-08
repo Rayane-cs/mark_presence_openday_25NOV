@@ -1081,8 +1081,46 @@
 .ib-success-stage {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   gap: var(--space-4);
+}
+
+.ib-success-card {
+  width: 100%;
+}
+
+.ib-success-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.ib-success-message,
+.ib-success-thanks {
+  margin: 0;
+}
+
+.ib-success-message {
+  color: var(--brand-primary-700);
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.ib-success-thanks {
+  color: var(--text-muted);
+}
+
+.ib-success-details {
+  width: 100%;
+  margin: var(--space-2) 0;
+}
+
+.ib-success-details .ib-summary-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
 }
 
 [dir='rtl'] .ib-input-icon {
@@ -1108,10 +1146,14 @@
 }
 
 .ib-success-emblem {
-  position: relative;
   display: grid;
   place-items: center;
-  margin-top: var(--space-2);
+  width: 4rem;
+  height: 4rem;
+  border: 1px solid var(--color-success-border);
+  border-radius: 50%;
+  background-color: var(--color-success-bg);
+  color: var(--color-success-text);
 }
 
 .ib-success-ring-outer {
@@ -1139,7 +1181,7 @@
 .ib-success-subtext {
   margin: 0;
   font-size: 0.9375rem;
-  color: var(--text-muted-dark);
+  color: var(--text-muted);
   text-align: center;
 }
 
@@ -1149,10 +1191,12 @@
 
 .ib-success-title {
   margin: 0;
-  font-size: clamp(1.625rem, 3.5vw, 2rem);
-  font-weight: 800;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 600;
   text-align: center;
-  color: var(--text-on-dark);
+  color: var(--text-primary);
+  text-wrap: balance;
 }
 
 /* verified-pill removed — replaced by ib-success-subtext plain text */
