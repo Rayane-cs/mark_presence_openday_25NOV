@@ -154,7 +154,9 @@ describe('Public OTP registration flow', () => {
 
     const eventCards = container.querySelectorAll('.ib-event-option')
     expect(eventCards).toHaveLength(2)
-    expect(container.querySelectorAll('.ib-event-option__image img')).toHaveLength(2)
+    expect(screen.getByRole('radio', { name: 'Game Jam' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Huawei ICT/ })).toBeInTheDocument()
+    expect(container.querySelector('.ib-event-option__image')).toBeNull()
     expect(
       Array.from(container.querySelectorAll('.ib-form-actions button')).map((button) =>
         button.textContent.trim(),

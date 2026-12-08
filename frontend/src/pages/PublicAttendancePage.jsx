@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import logoUrl from '../assets/logo-icon.webp'
-import gameJamImage from '../assets/game-jam-event.png'
-import huaweiIctImage from '../assets/huawei-ict-event.png'
 import { Alert, Card, SelectField, SubmitButton, TextField } from '../components/index.js'
 import {
   ArrowRightIcon,
@@ -28,10 +26,6 @@ const FORM_FIELDS = ['full_name', 'registration_number', 'event', 'speciality', 
 const EMAIL_STEP = FORM_FIELDS.indexOf('email') + 1
 const OTP_STEP = FORM_FIELDS.length + 1
 const SUCCESS_STEP = OTP_STEP + 1
-const EVENT_IMAGES = {
-  game_jam: gameJamImage,
-  huawei_ict: huaweiIctImage,
-}
 const COPY = {
   en: {
     language: 'العربية',
@@ -522,11 +516,6 @@ export function PublicAttendancePage() {
                       form.event === event.slug && 'is-selected',
                     ].filter(Boolean).join(' ')}
                   >
-                    {EVENT_IMAGES[event.slug] && (
-                      <span className="ib-event-option__image">
-                        <img src={EVENT_IMAGES[event.slug]} alt="" loading="lazy" decoding="async" />
-                      </span>
-                    )}
                     <span className="ib-event-option__body">
                       <input
                         type="radio"

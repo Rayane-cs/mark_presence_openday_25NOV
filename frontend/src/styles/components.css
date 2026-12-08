@@ -979,7 +979,7 @@
   padding: var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background-color: var(--bg-input);
+  background-color: var(--brand-primary-50);
   cursor: pointer;
 }
 
@@ -994,23 +994,7 @@
 
 .ib-event-option.is-selected {
   border-color: var(--brand-primary-600);
-  background-color: var(--color-primary-tint);
-}
-
-.ib-event-option__image {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-  background-color: var(--bg-subtle);
-}
-
-.ib-event-option__image img {
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-  object-fit: contain;
+  background-color: var(--brand-primary-100);
 }
 
 .ib-event-option__body {
