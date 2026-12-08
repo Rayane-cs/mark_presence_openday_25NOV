@@ -84,6 +84,7 @@ afterEach(() => {
   setDocumentHidden(false)
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   document.head.querySelectorAll('meta[name="robots"]').forEach((el) => el.remove())
 })
 
@@ -128,6 +129,12 @@ describe('Admin login, rate-limit, and logout', () => {
       if (path.endsWith('/admin/stats')) {
         return jsonResponse(SAMPLE_STATS)
       }
+      if (path.endsWith('/admin/events')) {
+        return jsonResponse({ items: [{ slug: 'game_jam', name: 'Game Jam', active: true }] })
+      }
+      if (path.endsWith('/admin/audit')) {
+        return jsonResponse({ items: [] })
+      }
       return jsonResponse({ items: [ROW_1], total: 1 })
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -167,6 +174,12 @@ describe('Admin polling, hidden tab pause, and 401 redirect', () => {
       }
       if (path.endsWith('/admin/stats')) {
         return jsonResponse(SAMPLE_STATS)
+      }
+      if (path.endsWith('/admin/events')) {
+        return jsonResponse({ items: [{ slug: 'game_jam', name: 'Game Jam', active: true }] })
+      }
+      if (path.endsWith('/admin/audit')) {
+        return jsonResponse({ items: [] })
       }
       if (path.includes('/admin/attendances')) {
         listCallCount += 1
@@ -230,6 +243,12 @@ describe('Admin filters, empty/error states, details modal and export', () => {
 
       if (sUrl.endsWith('/admin/me')) {
         return jsonResponse({ authenticated: true })
+      }
+      if (sUrl.endsWith('/admin/events')) {
+        return jsonResponse({ items: [{ slug: 'game_jam', name: 'Game Jam', active: true }] })
+      }
+      if (sUrl.endsWith('/admin/audit')) {
+        return jsonResponse({ items: [] })
       }
       if (mode === 'error' && sUrl.includes('/admin/attendances')) {
         return jsonResponse({ error: 'Database unavailable.' }, { ok: false, status: 500 })
@@ -359,5 +378,60 @@ describe('Admin filters, empty/error states, details modal and export', () => {
     mode = 'export401'
     fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
     expect(await screen.findByRole('heading', { name: 'Admin Sign In' })).toBeInTheDocument()
+  })
+})
+
+describe('Admin event settings and registration flags', () => {
+  it('updates event registration and attendance status through audited admin mutations', async () => {
+    const calls = []
+    const fetchMock = vi.fn((url, opts = {}) => {
+      const path = String(url)
+      calls.push({ path, opts })
+      if (path.endsWith('/admin/me')) return jsonResponse({ authenticated: true })
+      if (path.endsWith('/admin/stats')) return jsonResponse(SAMPLE_STATS)
+      if (path.endsWith('/admin/events') && opts.method !== 'PATCH') {
+        return jsonResponse({ items: [{ slug: 'game_jam', name: 'Game Jam', active: true }] })
+      }
+      if (path.endsWith('/admin/audit')) return jsonResponse({ items: [] })
+      if (path.endsWith('/admin/events/game_jam')) {
+        return jsonResponse({ slug: 'game_jam', active: false })
+      }
+      if (path.endsWith('/admin/attendances/1/status')) {
+        return jsonResponse({ id: 1, status: 'spam' })
+      }
+      if (path.endsWith('/admin/attendances/1')) {
+        return jsonResponse({
+          attendance: { ...ROW_1, status: 'valid', event: 'game_jam' },
+          email_logs: [],
+        })
+      }
+      if (path.includes('/admin/attendances')) {
+        return jsonResponse({ items: [{ ...ROW_1, status: 'valid' }], total: 1 })
+      }
+      return jsonResponse({})
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderAdmin()
+
+    const registrationSwitch = await screen.findByRole('switch', {
+      name: 'Registration active for Game Jam',
+    })
+    expect(registrationSwitch).toBeChecked()
+    fireEvent.click(registrationSwitch)
+    expect(await screen.findByText('Event registration settings saved.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('Amine Benali'))
+    await screen.findByRole('dialog')
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as spam' }))
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toHaveTextContent('spam')
+    })
+
+    const eventUpdate = calls.find(({ path }) => path.endsWith('/admin/events/game_jam'))
+    const flagUpdate = calls.find(({ path }) => path.endsWith('/admin/attendances/1/status'))
+    expect(eventUpdate.opts.method).toBe('PATCH')
+    expect(decodeRequestBody(eventUpdate.opts.body)).toEqual({ active: false })
+    expect(flagUpdate.opts.method).toBe('PATCH')
+    expect(decodeRequestBody(flagUpdate.opts.body)).toEqual({ status: 'spam' })
   })
 })

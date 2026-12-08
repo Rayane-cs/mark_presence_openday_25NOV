@@ -4,11 +4,13 @@ import io
 import json
 
 import bcrypt
+from sqlalchemy import select
 
 from app import create_app
+from app.auth import CSRF_COOKIE_NAME
 from app.db import Base, get_engine_and_session
-from app.models import Attendance, EmailLog
-from transport_helpers import secure_post
+from app.models import AdminAuditLog, Attendance, EmailLog, Event
+from transport_helpers import encode_json_body, secure_post
 
 
 ADMIN_PW = "AdminSecretPass!2026"
@@ -50,6 +52,14 @@ def _login_client(app):
     )
     assert res.status_code == 200
     return client
+
+
+def _admin_headers(client):
+    return {
+        "X-Requested-With": "XMLHttpRequest",
+        "Origin": "https://openday.example.com",
+        "X-CSRF-Token": client.get_cookie(CSRF_COOKIE_NAME).value,
+    }
 
 
 def _seed_sample_data(session_factory):
@@ -128,6 +138,8 @@ def test_all_admin_endpoints_require_session_401(tmp_path):
         ("GET", "/api/admin/stats"),
         ("GET", "/api/admin/attendances/1"),
         ("GET", "/api/admin/export.csv"),
+        ("GET", "/api/admin/events"),
+        ("GET", "/api/admin/audit"),
     ):
         headers = (
             {
@@ -341,3 +353,92 @@ def test_legacy_registration_and_confirmation_email_retry_routes_are_removed(tmp
     client = app.test_client()
     assert client.post("/api/attendance").status_code == 404
     assert client.post("/api/admin/emails/retry").status_code == 404
+
+
+def test_admin_event_settings_attendance_flags_and_audit_are_persisted(tmp_path):
+    app, session_factory = _make_admin_app(tmp_path)
+    with session_factory() as session:
+        session.add_all(
+            [
+                Event(slug="game_jam", name="Game Jam", is_active=True),
+                Event(slug="huawei_ict", name="Huawei ICT", is_active=False),
+            ]
+        )
+        attendance = Attendance(
+            event="game_jam",
+            full_name="Amine Benali",
+            registration_number="2025123456",
+            specialty="INFORMATIQUE",
+            track="LMD",
+            level="L3",
+            email="amine@example.com",
+            status="valid",
+        )
+        session.add(attendance)
+        session.commit()
+        attendance_id = attendance.id
+
+    client = _login_client(app)
+    events = client.get("/api/admin/events")
+    assert events.status_code == 200
+    event_items = events.get_json()["items"]
+    assert [(item["slug"], item["name"], item["active"]) for item in event_items] == [
+        ("game_jam", "Game Jam", True),
+        ("huawei_ict", "Huawei ICT", False),
+    ]
+    assert all(item["updated_at"].endswith("Z") for item in event_items)
+
+    changed_event = client.patch(
+        "/api/admin/events/huawei_ict",
+        data=encode_json_body({"active": True}),
+        content_type="text/plain",
+        headers=_admin_headers(client),
+    )
+    assert changed_event.status_code == 200
+    assert changed_event.get_json()["active"] is True
+
+    missing_csrf = client.patch(
+        f"/api/admin/attendances/{attendance_id}/status",
+        data=encode_json_body({"status": "fake"}),
+        content_type="text/plain",
+        headers={"X-Requested-With": "XMLHttpRequest", "Origin": "https://openday.example.com"},
+    )
+    assert missing_csrf.status_code == 403
+
+    flagged = client.patch(
+        f"/api/admin/attendances/{attendance_id}/status",
+        data=encode_json_body({"status": "fake"}),
+        content_type="text/plain",
+        headers=_admin_headers(client),
+    )
+    assert flagged.status_code == 200
+    assert flagged.get_json()["status"] == "fake"
+
+    invalid_flag = client.patch(
+        f"/api/admin/attendances/{attendance_id}/status",
+        data=encode_json_body({"status": []}),
+        content_type="text/plain",
+        headers=_admin_headers(client),
+    )
+    assert invalid_flag.status_code == 422
+
+    with session_factory() as session:
+        event = session.get(Event, "huawei_ict")
+        row = session.get(Attendance, attendance_id)
+        assert event.is_active is True
+        assert event.updated_by
+        assert row.status == "fake"
+        assert row.status_changed_at is not None
+        assert session.scalar(
+            select(AdminAuditLog).where(AdminAuditLog.action == "event_updated")
+        ) is not None
+        assert session.scalar(
+            select(AdminAuditLog).where(AdminAuditLog.action == "attendance_flag")
+        ) is not None
+
+    audit = client.get("/api/admin/audit")
+    assert audit.status_code == 200
+    actions = [item["action"] for item in audit.get_json()["items"]]
+    assert "login" in actions
+    assert "event_updated" in actions
+    assert "attendance_flag" in actions

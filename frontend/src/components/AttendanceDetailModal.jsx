@@ -23,6 +23,9 @@ export function AttendanceDetailModal({
   loading,
   error,
   detail,
+  statusError,
+  statusUpdating,
+  onSetStatus,
   onClose,
 }) {
   const student = detail?.attendance
@@ -97,6 +100,14 @@ export function AttendanceDetailModal({
                   </dd>
                 </div>
                 <div className="ib-summary-row">
+                  <dt>Registration flag</dt>
+                  <dd>
+                    <Badge variant={student.status && student.status !== 'valid' ? 'error' : 'success'}>
+                      {student.status || 'valid'}
+                    </Badge>
+                  </dd>
+                </div>
+                <div className="ib-summary-row">
                   <dt>Checked In</dt>
                   <dd>
                     {formatAlgiersDateTime(student.created_at, {
@@ -117,6 +128,25 @@ export function AttendanceDetailModal({
                   </dd>
                 </div>
               </dl>
+
+              <section className="ib-admin-flag-actions" aria-label="Registration flag">
+                <h3 className="ib-section-subtitle">Set registration flag</h3>
+                <div>
+                  {['valid', 'spam', 'fake'].map((status) => (
+                    <Button
+                      key={status}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={statusUpdating || (student.status || 'valid') === status}
+                      onClick={() => onSetStatus(student.id, status)}
+                    >
+                      Mark as {status}
+                    </Button>
+                  ))}
+                </div>
+                {statusError && <Alert variant="error">{statusError}</Alert>}
+              </section>
 
               <h3 className="ib-section-subtitle">Email Delivery Log</h3>
               {logs.length === 0 ? (

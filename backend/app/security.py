@@ -16,6 +16,7 @@ _HTTP_ERROR_MAP = {
     415: ("unsupported_media_type", "Content-Type must be application/json."),
     429: ("too_many_requests", "Too many requests. Please try again later."),
 }
+_BODY_METHODS = frozenset({"POST", "PATCH"})
 MAX_ENCODED_BODY_BYTES = 4608
 MAX_DECODED_BODY_BYTES = 2048
 _HEX_BODY_RE = re.compile(rb"(?:[0-9a-fA-F]{2})*")
@@ -40,7 +41,7 @@ def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 def enforce_body_size_limit():
     if (
-        request.method == "POST"
+        request.method in _BODY_METHODS
         and request.content_length is not None
         and request.content_length > MAX_ENCODED_BODY_BYTES
     ):
@@ -48,7 +49,7 @@ def enforce_body_size_limit():
 
 
 def decode_hex_body():
-    if request.method != "POST":
+    if request.method not in _BODY_METHODS:
         return None
 
     if request.content_length is not None and request.content_length > MAX_ENCODED_BODY_BYTES:

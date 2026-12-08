@@ -10,6 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table.jsx'
 import { AdminCharts } from './AdminCharts.jsx'
+import { AdminEventSettings } from './AdminEventSettings.jsx'
 import { AttendanceDetailModal } from './AttendanceDetailModal.jsx'
 import {
   Alert,
@@ -60,6 +61,12 @@ function statusBadgeVariant(status) {
   return 'warning'
 }
 
+function registrationBadgeVariant(status) {
+  if (!status || status === 'valid') return 'success'
+  if (status === 'spam' || status === 'fake') return 'error'
+  return 'warning'
+}
+
 export function AdminDashboard({ onUnauthorized, onLogout }) {
   const [searchInput, setSearchInput] = useState('')
   const [debouncedQ, setDebouncedQ] = useState('')
@@ -85,6 +92,8 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState(null)
   const [detailData, setDetailData] = useState(null)
+  const [statusError, setStatusError] = useState('')
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
 
   const [isExporting, setIsExporting] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
@@ -255,6 +264,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
     setDetailOpen(true)
     setDetailLoading(true)
     setDetailError(null)
+    setStatusError('')
     setDetailData(null)
 
     try {
@@ -271,6 +281,28 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
       setDetailError(err instanceof ApiError ? err.message : 'Unable to load student details.')
     } finally {
       if (mountedRef.current) setDetailLoading(false)
+    }
+  }
+
+  async function handleSetAttendanceStatus(attendanceId, status) {
+    setIsUpdatingStatus(true)
+    setStatusError('')
+    try {
+      const result = await api.patch(`/admin/attendances/${attendanceId}/status`, { status })
+      setDetailData((current) => current
+        ? { ...current, attendance: { ...current.attendance, status: result.status } }
+        : current)
+      setItems((current) => current.map((item) =>
+        item.id === attendanceId ? { ...item, status: result.status } : item))
+      setActionNotice({ variant: 'success', message: 'Registration flag updated.' })
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      setStatusError(err instanceof ApiError ? err.message : 'Unable to update registration flag.')
+    } finally {
+      setIsUpdatingStatus(false)
     }
   }
 
@@ -438,6 +470,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
       </section>
 
       {stats && <AdminCharts stats={stats} />}
+      <AdminEventSettings onUnauthorized={onUnauthorized} />
 
       <Card
         title="Live Attendance Records"
@@ -528,6 +561,7 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
                   <TableHead scope="col">Program</TableHead>
                   <TableHead scope="col">Level</TableHead>
                   <TableHead scope="col">Email Status</TableHead>
+                  <TableHead scope="col">Registration Flag</TableHead>
                   <TableHead scope="col">Submitted (Africa/Algiers)</TableHead>
                   <TableHead scope="col">Action</TableHead>
                 </TableRow>
@@ -561,6 +595,11 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
                       <TableCell data-label="Email Status">
                         <Badge variant={statusBadgeVariant(row.email_status)}>
                           {row.email_status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell data-label="Registration Flag">
+                        <Badge variant={registrationBadgeVariant(row.status)}>
+                          {row.status || 'valid'}
                         </Badge>
                       </TableCell>
                       <TableCell data-label="Submitted">
@@ -619,6 +658,9 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
         loading={detailLoading}
         error={detailError}
         detail={detailData}
+        statusError={statusError}
+        statusUpdating={isUpdatingStatus}
+        onSetStatus={handleSetAttendanceStatus}
         onClose={() => setDetailOpen(false)}
       />
     </div>

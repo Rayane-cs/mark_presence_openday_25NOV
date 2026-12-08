@@ -27,18 +27,29 @@ function encodeRequestBody(body) {
   ).join('')
 }
 
+function getCookie(name) {
+  const prefix = `${name}=`
+  const cookie = document.cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith(prefix))
+  return cookie ? cookie.slice(prefix.length) : ''
+}
+
 export async function secureFetch(path, options = {}) {
   const method = (options.method || 'GET').toUpperCase()
   const headers = new Headers(options.headers)
+  const cleanPath = path.startsWith('/') ? path : `/${path}`
 
   if (options.body !== undefined) {
     headers.set('Content-Type', 'text/plain')
   }
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
     headers.set('X-Requested-With', 'XMLHttpRequest')
+    if (cleanPath.startsWith('/admin/')) {
+      const csrfToken = getCookie('infobrains_admin_csrf')
+      if (csrfToken) headers.set('X-CSRF-Token', csrfToken)
+    }
   }
 
-  return fetch(buildUrl(path), {
+  return fetch(buildUrl(cleanPath), {
     ...options,
     method,
     headers,
@@ -86,4 +97,5 @@ export async function downloadFile(path) {
 export const api = {
   get: (path, options) => apiRequest(path, { ...options, method: 'GET' }),
   post: (path, body, options) => apiRequest(path, { ...options, method: 'POST', body }),
+  patch: (path, body, options) => apiRequest(path, { ...options, method: 'PATCH', body }),
 }

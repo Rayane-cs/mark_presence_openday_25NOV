@@ -18,6 +18,7 @@ import { api } from '../lib/api.js'
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  document.cookie = 'infobrains_admin_csrf=; Max-Age=0; path=/'
   document.head.querySelectorAll('meta[name="robots"]').forEach((el) => el.remove())
 })
 
@@ -225,6 +226,22 @@ describe('API client', () => {
     const headers = fetchMock.mock.calls[0][1].headers
     expect(headers.get('Content-Type')).toBe('text/plain')
     expect(headers.get('X-Requested-With')).toBe('XMLHttpRequest')
+  })
+
+  it('sends the readable admin CSRF cookie in a protected mutation header', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ active: false }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    document.cookie = 'infobrains_admin_csrf=csrf-test-token; path=/'
+
+    await api.patch('/admin/events/game_jam', { active: false })
+
+    const headers = fetchMock.mock.calls[0][1].headers
+    expect(headers.get('X-CSRF-Token')).toBe('csrf-test-token')
+    expect(headers.get('Content-Type')).toBe('text/plain')
   })
 })
 

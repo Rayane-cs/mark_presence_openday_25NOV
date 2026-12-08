@@ -3,8 +3,10 @@ from datetime import timedelta
 from functools import wraps
 import hashlib
 import hmac
+import secrets
 from typing import Any
 from urllib.parse import urlsplit
+import uuid
 
 import bcrypt
 from flask import Response, current_app, g, request
@@ -12,11 +14,13 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import LoginAttempt
+from app.db import get_db
+from app.models import AdminSession, LoginAttempt
 from app.security import json_error
 from app.time_utils import as_utc_datetime, utc_now
 
 SESSION_COOKIE_NAME = "infobrains_admin_session"
+CSRF_COOKIE_NAME = "infobrains_admin_csrf"
 SESSION_SALT = "admin-session"
 RATE_LIMIT_MAX_FAILURES = 5
 RATE_LIMIT_WINDOW_MINUTES = 15
@@ -43,46 +47,80 @@ def verify_admin_password(password: str, stored_hash: str) -> bool:
         return False
 
 
-def create_session_token(config: Mapping[str, Any]) -> str:
+def _session_max_age(config: Mapping[str, Any]) -> int:
+    if "SESSION_MAX_AGE_SECONDS" in config:
+        return int(config["SESSION_MAX_AGE_SECONDS"])
+    return max(1, int(config.get("SESSION_HOURS") or 8)) * 3600
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def create_admin_session(
+    db: Session,
+    config: Mapping[str, Any],
+    ip_hash: str,
+) -> tuple[AdminSession, str, str]:
     secret_key = str(config.get("SECRET_KEY") or "")
     pw_hash = str(config.get("ADMIN_PASSWORD_HASH") or "")
     if not secret_key or not pw_hash:
         raise RuntimeError("SECRET_KEY and ADMIN_PASSWORD_HASH must be configured.")
 
+    session_id = uuid.uuid4()
+    csrf_token = secrets.token_urlsafe(32)
     serializer = URLSafeTimedSerializer(secret_key, salt=SESSION_SALT)
-    return serializer.dumps(
+    token = serializer.dumps(
         {
             "role": "admin",
+            "sid": str(session_id),
             "pw_fp": _password_fingerprint(secret_key, pw_hash),
+            "nonce": secrets.token_urlsafe(32),
         }
     )
+    max_age = max(1, _session_max_age(config))
+    admin_session = AdminSession(
+        id=session_id,
+        token_hash=_token_hash(token),
+        csrf_hash=_token_hash(csrf_token),
+        ip_hash=ip_hash,
+        expires_at=utc_now() + timedelta(seconds=max_age),
+    )
+    db.add(admin_session)
+    return admin_session, token, csrf_token
 
 
-def verify_session_token(token: str, config: Mapping[str, Any]) -> dict[str, Any] | None:
+def load_admin_session(token: str, config: Mapping[str, Any], db: Session) -> AdminSession | None:
     secret_key = str(config.get("SECRET_KEY") or "")
     pw_hash = str(config.get("ADMIN_PASSWORD_HASH") or "")
     if not token or not secret_key or not pw_hash:
         return None
 
-    max_age = (
-        int(config["SESSION_MAX_AGE_SECONDS"])
-        if "SESSION_MAX_AGE_SECONDS" in config
-        else max(1, int(config.get("SESSION_HOURS") or 8)) * 3600
-    )
     serializer = URLSafeTimedSerializer(secret_key, salt=SESSION_SALT)
     try:
-        data = serializer.loads(token, max_age=max_age)
+        data = serializer.loads(token, max_age=_session_max_age(config))
     except (BadSignature, SignatureExpired):
         return None
 
     if not isinstance(data, dict) or data.get("role") != "admin":
         return None
-
     expected_fp = _password_fingerprint(secret_key, pw_hash)
     if not hmac.compare_digest(str(data.get("pw_fp") or ""), expected_fp):
         return None
 
-    return data
+    try:
+        session_id = uuid.UUID(str(data.get("sid") or ""))
+    except ValueError:
+        return None
+    admin_session = db.get(AdminSession, session_id)
+    if (
+        admin_session is None
+        or admin_session.revoked_at is not None
+        or not hmac.compare_digest(admin_session.token_hash, _token_hash(token))
+        or as_utc_datetime(admin_session.expires_at) <= utc_now()
+    ):
+        return None
+    return admin_session
 
 
 def _cookie_secure(config: Mapping[str, Any]) -> bool:
@@ -90,26 +128,44 @@ def _cookie_secure(config: Mapping[str, Any]) -> bool:
     return is_prod or request.is_secure
 
 
-def set_session_cookie(response: Response, token: str, config: Mapping[str, Any]) -> None:
-    max_age = max(1, int(config.get("SESSION_HOURS") or 8)) * 3600
+def set_session_cookie(response: Response, token: str, csrf_token: str, config: Mapping[str, Any]) -> None:
+    max_age = max(1, _session_max_age(config))
+    secure = _cookie_secure(config)
     response.set_cookie(
         SESSION_COOKIE_NAME,
         token,
         max_age=max_age,
         httponly=True,
-        secure=_cookie_secure(config),
+        secure=secure,
+        samesite="Strict",
+        path="/",
+    )
+    response.set_cookie(
+        CSRF_COOKIE_NAME,
+        csrf_token,
+        max_age=max_age,
+        httponly=False,
+        secure=secure,
         samesite="Strict",
         path="/",
     )
 
 
 def clear_session_cookie(response: Response, config: Mapping[str, Any]) -> None:
+    secure = _cookie_secure(config)
     response.delete_cookie(
         SESSION_COOKIE_NAME,
         path="/",
         samesite="Strict",
         httponly=True,
-        secure=_cookie_secure(config),
+        secure=secure,
+    )
+    response.delete_cookie(
+        CSRF_COOKIE_NAME,
+        path="/",
+        samesite="Strict",
+        httponly=False,
+        secure=secure,
     )
 
 
@@ -175,7 +231,7 @@ def _extract_request_origin() -> str:
     return ""
 
 
-def verify_csrf() -> tuple[bool, str]:
+def verify_csrf(admin_session: AdminSession | None = None) -> tuple[bool, str]:
     if not request.headers.get("X-Requested-With", "").strip():
         return False, "Missing required X-Requested-With header."
 
@@ -188,23 +244,34 @@ def verify_csrf() -> tuple[bool, str]:
     elif req_origin and req_origin != request.host_url.rstrip("/"):
         return False, "Request origin does not match host."
 
+    if admin_session is not None:
+        header_token = request.headers.get("X-CSRF-Token", "")
+        cookie_token = request.cookies.get(CSRF_COOKIE_NAME, "")
+        if (
+            not header_token
+            or not cookie_token
+            or not hmac.compare_digest(header_token, cookie_token)
+            or not hmac.compare_digest(_token_hash(header_token), admin_session.csrf_hash)
+        ):
+            return False, "Missing or invalid CSRF token."
+
     return True, ""
 
 
 def admin_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
+        token = request.cookies.get(SESSION_COOKIE_NAME, "")
+        admin_session = load_admin_session(token, current_app.config, get_db())
+        if admin_session is None:
+            return json_error(401, "unauthorized", "Authentication required.")
+
         if request.method not in ("GET", "HEAD", "OPTIONS"):
-            ok, reason = verify_csrf()
+            ok, reason = verify_csrf(admin_session)
             if not ok:
                 return json_error(403, "csrf_failed", reason)
 
-        token = request.cookies.get(SESSION_COOKIE_NAME, "")
-        session_data = verify_session_token(token, current_app.config)
-        if session_data is None:
-            return json_error(401, "unauthorized", "Authentication required.")
-
-        g.admin_session = session_data
+        g.admin_session = admin_session
         return fn(*args, **kwargs)
 
     return wrapper

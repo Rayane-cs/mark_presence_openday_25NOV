@@ -1247,6 +1247,55 @@
   gap: var(--space-5);
 }
 
+.ib-admin-event-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.ib-admin-event-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-dark);
+  border-radius: var(--radius-md);
+}
+
+.ib-admin-event-setting span {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.ib-admin-event-setting button {
+  min-block-size: 44px;
+}
+
+.ib-admin-audit {
+  margin-block-start: var(--space-4);
+}
+
+.ib-admin-audit h3 {
+  margin-block-end: var(--space-2);
+}
+
+.ib-admin-audit-time {
+  display: block;
+}
+
+.ib-admin-flag-actions {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-4);
+}
+
+.ib-admin-flag-actions > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .ib-admin-topbar {
   display: flex;
   flex-wrap: wrap;

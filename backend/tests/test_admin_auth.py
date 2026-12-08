@@ -2,9 +2,9 @@ import bcrypt
 from sqlalchemy import select
 
 from app import create_app
-from app.auth import SESSION_COOKIE_NAME, admin_required
+from app.auth import CSRF_COOKIE_NAME, SESSION_COOKIE_NAME, admin_required
 from app.db import Base, get_engine_and_session
-from app.models import LoginAttempt
+from app.models import AdminAuditLog, AdminSession, LoginAttempt
 from scripts import hash_password as hash_script
 from transport_helpers import secure_post
 
@@ -41,6 +41,14 @@ def _csrf_headers(origin="https://openday.example.com"):
     return headers
 
 
+def _session_csrf_headers(client):
+    headers = _csrf_headers()
+    csrf_cookie = client.get_cookie(CSRF_COOKIE_NAME)
+    if csrf_cookie is not None:
+        headers["X-CSRF-Token"] = csrf_cookie.value
+    return headers
+
+
 def test_correct_password_logs_in_sets_cookie_flags_and_allows_me(tmp_path):
     app, session_factory = _make_auth_app(tmp_path)
     client = app.test_client()
@@ -64,6 +72,13 @@ def test_correct_password_logs_in_sets_cookie_flags_and_allows_me(tmp_path):
     assert "SameSite=Strict" in set_cookie
     assert "Path=/" in set_cookie
     assert "Max-Age=28800" in set_cookie
+    csrf_cookie = next(
+        cookie for cookie in res.headers.getlist("Set-Cookie")
+        if f"{CSRF_COOKIE_NAME}=" in cookie
+    )
+    assert "HttpOnly" not in csrf_cookie
+    assert "Secure" in csrf_cookie
+    assert "SameSite=Strict" in csrf_cookie
 
     me = client.get("/api/admin/me")
     assert me.status_code == 200
@@ -77,6 +92,11 @@ def test_correct_password_logs_in_sets_cookie_flags_and_allows_me(tmp_path):
         assert attempt.success is True
         assert attempt.ip_hash != "203.0.113.10"
         assert len(attempt.ip_hash) == 64
+        admin_session = session.scalar(select(AdminSession))
+        assert admin_session is not None
+        assert admin_session.token_hash != client.get_cookie(SESSION_COOKIE_NAME).value
+        assert len(admin_session.csrf_hash) == 64
+        assert session.scalar(select(AdminAuditLog).where(AdminAuditLog.action == "login")) is not None
 
 
 def test_wrong_password_rejected_with_generic_message_and_delay(tmp_path, monkeypatch):
@@ -192,7 +212,7 @@ def test_sixth_failed_attempt_returns_429_with_retry_after(tmp_path):
 
 
 def test_protected_endpoint_requires_cookie_and_logout_clears_it(tmp_path):
-    app, _ = _make_auth_app(tmp_path)
+    app, session_factory = _make_auth_app(tmp_path)
     client = app.test_client()
 
     assert client.get("/api/admin/me").status_code == 401
@@ -208,14 +228,18 @@ def test_protected_endpoint_requires_cookie_and_logout_clears_it(tmp_path):
     )
     assert login.status_code == 200
     assert (
-        client.post("/api/admin/protected-action", headers=_csrf_headers()).status_code == 200
+        client.post("/api/admin/protected-action", headers=_session_csrf_headers(client)).status_code == 200
     )
 
-    logout = client.post("/api/admin/logout", headers=_csrf_headers())
+    logout = client.post("/api/admin/logout", headers=_session_csrf_headers(client))
     assert logout.status_code == 200
     assert logout.get_json() == {"authenticated": False}
     assert "Max-Age=0" in logout.headers.get("Set-Cookie", "")
     assert client.get("/api/admin/me").status_code == 401
+    with session_factory() as session:
+        admin_session = session.scalar(select(AdminSession))
+        assert admin_session.revoked_at is not None
+        assert session.scalar(select(AdminAuditLog).where(AdminAuditLog.action == "logout")) is not None
 
 
 def test_csrf_blocks_missing_header_and_bad_origin(tmp_path):
@@ -258,6 +282,12 @@ def test_csrf_blocks_missing_header_and_bad_origin(tmp_path):
     )
     assert r3.status_code == 403
     assert r3.get_json()["code"] == "csrf_failed"
+    r4 = client.post(
+        "/api/admin/protected-action",
+        headers=_csrf_headers(),
+    )
+    assert r4.status_code == 403
+    assert r4.get_json()["code"] == "csrf_failed"
 
 
 def test_hash_password_script_uses_cost_12():

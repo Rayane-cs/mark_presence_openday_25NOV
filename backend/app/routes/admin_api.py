@@ -2,14 +2,14 @@ import csv
 from datetime import datetime, timezone
 import io
 
-from flask import Blueprint, Response, jsonify, request
+from flask import Blueprint, Response, g, jsonify, request
 from sqlalchemy import func, or_, select
 
 from app.auth import admin_required
 from app.db import get_db
-from app.models import Attendance, EmailLog
+from app.models import AdminAuditLog, Attendance, EmailLog, Event
 from app.security import json_error
-from app.time_utils import to_algiers_str, to_utc_iso
+from app.time_utils import to_algiers_str, to_utc_iso, utc_now
 from app.validators import (
     ING_LEVELS,
     LMD_LEVELS,
@@ -25,6 +25,7 @@ CANONICAL_SPECIALTIES = ("INFORMATIQUE", "MATH", "PHYS", "CHIM")
 CANONICAL_TRACKS = ("LMD", "ING")
 CANONICAL_LEVELS = LMD_LEVELS + ING_LEVELS
 VALID_EMAIL_STATUSES = frozenset({"pending", "sending", "sent", "failed"})
+VALID_ATTENDANCE_STATUSES = frozenset({"valid", "spam", "fake"})
 _SORT_ASC_VALUES = frozenset({"asc", "created_at_asc", "created_at:asc", "created_at"})
 _SORT_DESC_VALUES = frozenset({"desc", "created_at_desc", "created_at:desc", "-created_at", ""})
 
@@ -275,6 +276,130 @@ def get_attendance_detail(attendance_id: int):
         ),
         200,
     )
+
+
+@admin_api_bp.patch("/api/admin/attendances/<int:attendance_id>/status")
+@admin_required
+def set_attendance_status(attendance_id: int):
+    data = g.request_json
+    if not isinstance(data, dict) or set(data) != {"status"}:
+        return json_error(400, "bad_request", "Expected only a status field.")
+
+    status = data.get("status")
+    if not isinstance(status, str) or status not in VALID_ATTENDANCE_STATUSES:
+        return json_error(422, "validation_error", "Invalid attendance status.", fields={"status": "invalid"})
+
+    db = get_db()
+    attendance = db.scalar(
+        select(Attendance).where(Attendance.id == attendance_id).with_for_update()
+    )
+    if attendance is None:
+        return json_error(404, "not_found", "Attendance record not found.")
+    if attendance.status == status:
+        return jsonify({"id": attendance.id, "status": attendance.status}), 200
+
+    previous_status = attendance.status
+    attendance.status = status
+    attendance.status_changed_at = utc_now()
+    db.add(
+        AdminAuditLog(
+            session_id=g.admin_session.id,
+            action="attendance_flag",
+            event=attendance.event,
+            entity_id=str(attendance.id),
+            detail=f"{previous_status}->{status}",
+        )
+    )
+    db.commit()
+    return jsonify(
+        {
+            "id": attendance.id,
+            "status": attendance.status,
+            "status_changed_at": to_utc_iso(attendance.status_changed_at),
+        }
+    ), 200
+
+
+@admin_api_bp.get("/api/admin/events")
+@admin_required
+def list_admin_events():
+    db = get_db()
+    events = db.scalars(select(Event).order_by(Event.slug)).all()
+    return jsonify(
+        {
+            "items": [
+                {
+                    "slug": event.slug,
+                    "name": event.name,
+                    "active": event.is_active,
+                    "updated_at": to_utc_iso(event.updated_at),
+                }
+                for event in events
+            ]
+        }
+    ), 200
+
+
+@admin_api_bp.patch("/api/admin/events/<string:event_slug>")
+@admin_required
+def set_event_status(event_slug: str):
+    data = g.request_json
+    if not isinstance(data, dict) or set(data) != {"active"} or type(data.get("active")) is not bool:
+        return json_error(422, "validation_error", "Expected an active boolean.")
+
+    db = get_db()
+    event = db.scalar(select(Event).where(Event.slug == event_slug).with_for_update())
+    if event is None:
+        return json_error(404, "not_found", "Event not found.")
+    if event.is_active == data["active"]:
+        return jsonify({"slug": event.slug, "active": event.is_active}), 200
+
+    event.is_active = data["active"]
+    event.updated_by = str(g.admin_session.id)
+    db.add(
+        AdminAuditLog(
+            session_id=g.admin_session.id,
+            action="event_updated",
+            event=event.slug,
+            entity_id=event.slug,
+            detail="opened" if event.is_active else "closed",
+        )
+    )
+    db.commit()
+    db.refresh(event)
+    return jsonify(
+        {
+            "slug": event.slug,
+            "active": event.is_active,
+            "updated_at": to_utc_iso(event.updated_at),
+        }
+    ), 200
+
+
+@admin_api_bp.get("/api/admin/audit")
+@admin_required
+def list_admin_audit():
+    rows = get_db().scalars(
+        select(AdminAuditLog).order_by(
+            AdminAuditLog.created_at.desc(),
+            AdminAuditLog.id.desc(),
+        ).limit(50)
+    ).all()
+    return jsonify(
+        {
+            "items": [
+                {
+                    "id": row.id,
+                    "action": row.action,
+                    "event": row.event,
+                    "entity_id": row.entity_id,
+                    "detail": row.detail,
+                    "created_at": to_utc_iso(row.created_at),
+                }
+                for row in rows
+            ]
+        }
+    ), 200
 
 
 @admin_api_bp.get("/api/admin/export.csv")
