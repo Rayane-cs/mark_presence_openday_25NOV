@@ -1,6 +1,6 @@
 export const EVENT_INFO = {
   name: import.meta.env.VITE_EVENT_NAME || 'InfoBrains Open Day',
-  date: import.meta.env.VITE_EVENT_DATE || 'November 25, 2026',
+  date: 'December 9, 2026',
   location: import.meta.env.VITE_EVENT_LOCATION || 'University Campus',
 }
 
@@ -83,6 +83,57 @@ const FULL_NAME_CHARS_RE = /^[\p{L} '-]+$/u
 const REG_NUMBER_RE = /^[A-Z0-9/-]{4,30}$/
 const EMAIL_LOCAL_RE = /^[a-z0-9](?:[a-z0-9._%+-]*[a-z0-9])?$/
 const EMAIL_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+const OTP_NAME_RE = /^[\p{L}\p{M}]+(?: [\p{L}\p{M}]+)*$/u
+const OTP_REG_RE = /^[0-9]{6,20}$/
+const OTP_EMAIL_RE = /^(?=.{6,30}@)[a-z0-9]+(?:\.[a-z0-9]+)*@gmail\.com$/
+
+export function validateOtpForm(raw, events) {
+  const errors = {}
+  const cleaned = {}
+
+  const fullName = typeof raw.full_name === 'string' ? raw.full_name.normalize('NFKC').trim() : ''
+  const nameLength = Array.from(fullName).length
+  if (nameLength < 5 || nameLength > 50 || !OTP_NAME_RE.test(fullName)) {
+    errors.full_name = 'Enter a name using letters and single spaces.'
+  } else {
+    cleaned.full_name = fullName
+  }
+
+  const registrationNumber =
+    typeof raw.registration_number === 'string' ? raw.registration_number : ''
+  if (!OTP_REG_RE.test(registrationNumber)) {
+    errors.registration_number = 'Enter 6 to 20 ASCII digits.'
+  } else {
+    cleaned.registration_number = registrationNumber
+  }
+
+  const email = typeof raw.email === 'string' ? raw.email.trim().toLowerCase() : ''
+  if (!/^[\x00-\x7f]*$/.test(email) || email.length > 254 || !OTP_EMAIL_RE.test(email)) {
+    errors.email = 'Enter a valid Gmail address.'
+  } else {
+    cleaned.email = email
+  }
+
+  const availableEvent = Array.isArray(events)
+    ? events.find((item) => item?.slug === raw.event && item.active === true)
+    : null
+  if (!availableEvent) {
+    errors.event = 'Choose an open event.'
+  } else {
+    cleaned.event = availableEvent.slug
+  }
+
+  if (!SPECIALTY_OPTIONS.some((option) => option.value === raw.speciality)) {
+    errors.speciality = 'Choose a specialty.'
+  } else {
+    cleaned.speciality = raw.speciality
+  }
+
+  return {
+    cleaned: Object.keys(errors).length === 0 ? cleaned : null,
+    errors,
+  }
+}
 
 export function validateAttendanceForm(raw) {
   const errors = {}

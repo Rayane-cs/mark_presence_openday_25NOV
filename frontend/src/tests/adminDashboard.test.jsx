@@ -219,7 +219,7 @@ describe('Admin polling, hidden tab pause, and 401 redirect', () => {
   })
 })
 
-describe('Admin filters, empty/error states, details modal, retry and export', () => {
+describe('Admin filters, empty/error states, details modal and export', () => {
   it('updates query params on search/filter changes and renders details modal, empty and error states', async () => {
     const requestedUrls = []
     let mode = 'normal'
@@ -257,9 +257,6 @@ describe('Admin filters, empty/error states, details modal, retry and export', (
             },
           ],
         })
-      }
-      if (sUrl.endsWith('/admin/emails/retry') && opts.method === 'POST') {
-        return jsonResponse({ recovered: 0, attempted: 1, sent: 1, failed: 0, configured: true })
       }
       if (sUrl.includes('/admin/export.csv')) {
         if (mode === 'export401') {
@@ -330,9 +327,7 @@ describe('Admin filters, empty/error states, details modal, retry and export', (
     fireEvent.click(screen.getByRole('button', { name: /Close details/i }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    // Retry failed emails updates notice
-    fireEvent.click(screen.getByRole('button', { name: 'Retry failed emails' }))
-    expect(await screen.findByText(/Retry complete — Sent: 1/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry failed emails' })).not.toBeInTheDocument()
 
     // Export CSV uses current filters + credentials
     fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))

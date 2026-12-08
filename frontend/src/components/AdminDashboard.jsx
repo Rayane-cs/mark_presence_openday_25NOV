@@ -87,7 +87,6 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
   const [detailData, setDetailData] = useState(null)
 
   const [isExporting, setIsExporting] = useState(false)
-  const [isRetrying, setIsRetrying] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
   const knownIdsRef = useRef(null)
@@ -302,39 +301,6 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
     }
   }
 
-  async function handleRetryEmails() {
-    setIsRetrying(true)
-    setActionNotice(null)
-    try {
-      const res = await api.post('/admin/emails/retry', { limit: 50 })
-      if (!mountedRef.current) return
-      if (res && res.configured === false) {
-        setActionNotice({
-          variant: 'warning',
-          message: 'Gmail SMTP is not configured on the backend yet.',
-        })
-      } else {
-        setActionNotice({
-          variant: 'success',
-          message: `Retry complete — Sent: ${res?.sent ?? 0}, Failed: ${res?.failed ?? 0}, Recovered: ${res?.recovered ?? 0}.`,
-        })
-      }
-      await fetchDashboard()
-    } catch (err) {
-      if (!mountedRef.current) return
-      if (err instanceof ApiError && err.status === 401) {
-        onUnauthorized()
-        return
-      }
-      setActionNotice({
-        variant: 'error',
-        message: err instanceof ApiError ? err.message : 'Unable to retry emails.',
-      })
-    } finally {
-      if (mountedRef.current) setIsRetrying(false)
-    }
-  }
-
   async function handleLogout() {
     setIsLoggingOut(true)
     try {
@@ -401,16 +367,6 @@ export function AdminDashboard({ onUnauthorized, onLogout }) {
             <DownloadIcon size={15} />
             <span>{isExporting ? 'Exporting...' : 'Export CSV'}</span>
           </Button>
-          <SubmitButton
-            type="button"
-            variant="ghost"
-            className="ib-btn--sm"
-            loading={isRetrying}
-            loadingText="Retrying..."
-            onClick={handleRetryEmails}
-          >
-            Retry failed emails
-          </SubmitButton>
           <Button
             type="button"
             variant="ghost"

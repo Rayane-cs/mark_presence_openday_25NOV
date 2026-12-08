@@ -245,6 +245,19 @@ def validate_attendance_payload(data) -> tuple[dict | None, dict[str, str]]:
     return cleaned, {}
 
 
+def validate_otp_email(value) -> tuple[str | None, str | None]:
+    if not isinstance(value, str):
+        return None, "invalid_email"
+    email = value.strip().lower()
+    if (
+        not email.isascii()
+        or len(email) > 254
+        or not _OTP_EMAIL_RE.fullmatch(email)
+    ):
+        return None, "invalid_email"
+    return email, None
+
+
 def validate_otp_request(
     data, valid_events: Collection[str] = OTP_EVENT_SLUGS
 ) -> tuple[dict | None, dict[str, str]]:
@@ -285,14 +298,11 @@ def validate_otp_request(
         cleaned["registration_number"] = registration_number
 
     raw_email = data.get("email")
-    if not isinstance(raw_email, str) or not raw_email.isascii():
-        errors["email"] = "invalid_email"
+    email, email_error = validate_otp_email(raw_email)
+    if email_error:
+        errors["email"] = email_error
     else:
-        email = raw_email.strip().lower()
-        if len(email) > 254 or not _OTP_EMAIL_RE.fullmatch(email):
-            errors["email"] = "invalid_email"
-        else:
-            cleaned["email"] = email
+        cleaned["email"] = email
 
     event = data.get("event")
     if not isinstance(event, str) or event not in valid_events:

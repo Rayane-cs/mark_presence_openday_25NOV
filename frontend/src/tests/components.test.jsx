@@ -130,7 +130,7 @@ describe('Routing and noindex meta injection', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByRole('heading', { name: 'Mark Your Presence' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Open Day registration' })).toBeInTheDocument()
     expect(document.head.querySelector('meta[name="robots"]')).toBeNull()
     const links = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))
     expect(links.some((href) => href && href.includes('private-rk25'))).toBe(false)

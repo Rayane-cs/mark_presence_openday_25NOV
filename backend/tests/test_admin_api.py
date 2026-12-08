@@ -2,7 +2,6 @@ import csv
 from datetime import datetime, timedelta
 import io
 import json
-import smtplib
 
 import bcrypt
 
@@ -129,7 +128,6 @@ def test_all_admin_endpoints_require_session_401(tmp_path):
         ("GET", "/api/admin/stats"),
         ("GET", "/api/admin/attendances/1"),
         ("GET", "/api/admin/export.csv"),
-        ("POST", "/api/admin/emails/retry"),
     ):
         headers = (
             {
@@ -338,55 +336,8 @@ def test_csv_export_bom_injection_protection_filters_and_timezones(tmp_path):
     assert len(ing_rows) == 2  # header + 1 ING row
 
 
-def test_admin_retry_emails_csrf_and_retries_failed_and_pending(tmp_path, monkeypatch):
-    app, session_factory = _make_admin_app(tmp_path)
-    _seed_sample_data(session_factory)
-    client = _login_client(app)
-
-    # CSRF blocks missing X-Requested-With
-    no_csrf = client.post(
-        "/api/admin/emails/retry",
-        headers={"Origin": "https://openday.example.com"},
-    )
-    assert no_csrf.status_code == 403
-
-    sent_targets = []
-
-    class FakeSMTP:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return False
-
-        def login(self, user, password):
-            pass
-
-        def send_message(self, msg):
-            sent_targets.append(msg["To"])
-
-    monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSMTP)
-
-    retry_res = secure_post(
-        client,
-        "/api/admin/emails/retry",
-        {"limit": 10},
-        headers={
-            "X-Requested-With": "XMLHttpRequest",
-            "Origin": "https://openday.example.com",
-        },
-    )
-    assert retry_res.status_code == 200
-    body = retry_res.get_json()
-    assert body == {
-        "recovered": 0,
-        "attempted": 2,
-        "sent": 2,
-        "failed": 0,
-        "skipped": 0,
-        "configured": True,
-    }
-    assert len(sent_targets) == 2
+def test_legacy_registration_and_confirmation_email_retry_routes_are_removed(tmp_path):
+    app, _ = _make_admin_app(tmp_path)
+    client = app.test_client()
+    assert client.post("/api/attendance").status_code == 404
+    assert client.post("/api/admin/emails/retry").status_code == 404
