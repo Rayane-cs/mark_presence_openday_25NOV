@@ -904,6 +904,12 @@
   gap: var(--space-4);
 }
 
+.ib-form-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .ib-honeypot {
   position: absolute;
   inline-size: 1px;
@@ -944,23 +950,84 @@
   margin-block-end: var(--space-4);
 }
 
+.ib-step-indicator {
+  justify-content: space-between;
+}
+
 .ib-step-indicator [aria-current='step'] {
   font-weight: 700;
 }
 
 .ib-event-options {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
   border: 0;
   padding: 0;
 }
 
+.ib-event-options legend {
+  grid-column: 1 / -1;
+}
+
 .ib-event-option {
-  flex-wrap: wrap;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
   min-block-size: 44px;
   padding: var(--space-2);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-input);
+  cursor: pointer;
+}
+
+.ib-event-option:hover {
+  border-color: var(--brand-primary-400);
+}
+
+.ib-event-option:focus-within {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.ib-event-option.is-selected {
+  border-color: var(--brand-primary-600);
+  background-color: var(--color-primary-tint);
+}
+
+.ib-event-option__image {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-subtle);
+}
+
+.ib-event-option__image img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+.ib-event-option__body {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 36px;
+}
+
+.ib-event-option__body input {
+  flex-shrink: 0;
+  accent-color: var(--color-primary);
+}
+
+.ib-event-option__body > span {
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
 .ib-event-option.is-closed {
@@ -968,7 +1035,12 @@
 }
 
 .ib-event-option small {
-  flex-basis: 100%;
+  margin-inline-start: var(--space-6);
+  color: var(--text-muted);
+}
+
+.ib-event-options > .ib-error-text {
+  grid-column: 1 / -1;
 }
 
 .ib-otp-inputs {
@@ -983,6 +1055,10 @@
   font: inherit;
   font-size: 1.25rem;
   text-align: center;
+  color: var(--text-primary);
+  background-color: var(--bg-input);
+  border: 1px solid var(--brand-primary-400);
+  border-radius: var(--radius-sm);
 }
 
 .ib-otp-actions {

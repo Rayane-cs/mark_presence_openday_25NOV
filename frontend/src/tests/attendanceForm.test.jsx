@@ -67,16 +67,20 @@ function renderPage() {
 }
 
 async function fillValidForm() {
-  await screen.findByRole('radio', { name: /Game Jam/ })
   fireEvent.change(screen.getByLabelText(/Full name/i), {
     target: { value: 'Amine Benali' },
   })
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   fireEvent.change(screen.getByLabelText(/Registration number/i), {
     target: { value: '2025123456' },
   })
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  await screen.findByRole('radio', { name: /Game Jam/ })
   fireEvent.click(screen.getByRole('radio', { name: /Game Jam/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   fireEvent.click(screen.getByLabelText(/Specialty/i))
   fireEvent.click(await screen.findByRole('option', { name: 'Informatique (CS)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   fireEvent.change(screen.getByLabelText(/Gmail address/i), {
     target: { value: 'Student123@gmail.com' },
   })
@@ -126,6 +130,42 @@ describe('OTP form validation', () => {
 })
 
 describe('Public OTP registration flow', () => {
+  it('shows one field at a time, validates before advancing, and preserves earlier answers', async () => {
+    setupApi()
+    const { container } = renderPage()
+
+    expect(await screen.findByLabelText(/Full name/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Registration number/i)).not.toBeInTheDocument()
+    expect(container.querySelector('.ib-event-meta')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByText('Enter a name using letters and single spaces.')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Registration number/i)).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/Full name/i), {
+      target: { value: 'Amine Benali' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.change(screen.getByLabelText(/Registration number/i), {
+      target: { value: '2025123456' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await screen.findByRole('radio', { name: /Game Jam/ })
+
+    const eventCards = container.querySelectorAll('.ib-event-option')
+    expect(eventCards).toHaveLength(2)
+    expect(container.querySelectorAll('.ib-event-option__image img')).toHaveLength(2)
+    expect(
+      Array.from(container.querySelectorAll('.ib-form-actions button')).map((button) =>
+        button.textContent.trim(),
+      ),
+    ).toEqual(['Next', 'Back'])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByLabelText(/Registration number/i)).toHaveValue('2025123456')
+    expect(screen.queryByLabelText(/Full name/i)).not.toBeInTheDocument()
+  })
+
   it('switches to Arabic RTL and includes the selected language in the OTP request', async () => {
     const { calls } = setupApi()
     const { container } = renderPage()
@@ -138,12 +178,16 @@ describe('Public OTP registration flow', () => {
     fireEvent.change(screen.getByLabelText(/الاسم الكامل/), {
       target: { value: 'Amine Benali' },
     })
+    fireEvent.click(screen.getByRole('button', { name: 'التالي' }))
     fireEvent.change(screen.getByLabelText(/رقم التسجيل/), {
       target: { value: '2025123456' },
     })
+    fireEvent.click(screen.getByRole('button', { name: 'التالي' }))
     fireEvent.click(screen.getByRole('radio', { name: /Game Jam/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'التالي' }))
     fireEvent.click(screen.getByLabelText(/التخصص/))
     fireEvent.click(await screen.findByRole('option', { name: 'الإعلام الآلي' }))
+    fireEvent.click(screen.getByRole('button', { name: 'التالي' }))
     fireEvent.change(screen.getByLabelText(/عنوان Gmail/), {
       target: { value: 'student123@gmail.com' },
     })
@@ -192,16 +236,17 @@ describe('Public OTP registration flow', () => {
     expect(await screen.findByRole('heading', { name: 'Open Day registration' })).toBeInTheDocument()
   })
 
-  it('returns to details from the code step and keeps the selected event disabled when closed', async () => {
+  it('returns to email from the code step and preserves the disabled event choice', async () => {
     setupApi()
     renderPage()
     await fillValidForm()
-    expect(screen.getByRole('radio', { name: /Huawei ICT/ })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }))
     await screen.findByRole('heading', { name: 'Check your email' })
 
     fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
     expect(screen.getByLabelText(/Gmail address/i)).toHaveValue('student123@gmail.com')
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(screen.getByRole('radio', { name: /Huawei ICT/ })).toBeDisabled()
   })
 

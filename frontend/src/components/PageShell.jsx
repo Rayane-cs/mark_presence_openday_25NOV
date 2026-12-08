@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom'
 import logoUrl from '../assets/logo-icon.webp'
 import { EVENT_INFO } from '../lib/validation.js'
-import { CalendarIcon } from './Icons.jsx'
 
 export function PageShell({
   variant = 'default', // 'default' | 'narrow' | 'wide' | 'auth'
@@ -35,12 +34,6 @@ export function PageShell({
               ) : null}
             </Link>
 
-            <p className="ib-event-meta">
-              <CalendarIcon size={15} />
-              <span>{EVENT_INFO.name}</span>
-              <span aria-hidden="true">&middot;</span>
-              <time>{eventDate}</time>
-            </p>
           </div>
         </header>
       )}

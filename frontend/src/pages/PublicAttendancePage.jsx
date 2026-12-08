@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import logoUrl from '../assets/logo-icon.webp'
+import gameJamImage from '../assets/game-jam-event.png'
+import huaweiIctImage from '../assets/huawei-ict-event.png'
 import { Alert, Card, SelectField, SubmitButton, TextField } from '../components/index.js'
 import { ArrowRightIcon, GraduationIcon, HashIcon, MailIcon, UserIcon } from '../components/Icons.jsx'
 import { PageShell } from '../components/PageShell.jsx'
@@ -15,13 +17,22 @@ const EMPTY_FORM = {
   hp: '',
 }
 const OTP_LENGTH = 8
+const FORM_FIELDS = ['full_name', 'registration_number', 'event', 'speciality', 'email']
+const EMAIL_STEP = FORM_FIELDS.indexOf('email') + 1
+const OTP_STEP = FORM_FIELDS.length + 1
+const SUCCESS_STEP = OTP_STEP + 1
+const EVENT_IMAGES = {
+  game_jam: gameJamImage,
+  huawei_ict: huaweiIctImage,
+}
 const COPY = {
   en: {
     language: 'العربية',
     heading: 'Open Day registration',
-    stepLabel: (step) => `Step ${step} of 3`,
-    stepDetails: '1. Details',
-    stepCode: '2. Email code',
+    stepLabel: (step) => `Step ${step} of ${OTP_STEP}`,
+    steps: ['Full name', 'Registration number', 'Event', 'Specialty', 'Gmail address', 'Email code'],
+    next: 'Next',
+    back: 'Back',
     configError: 'Registration details could not be loaded. Try again.',
     reload: 'Reload',
     fullName: 'Full name',
@@ -68,9 +79,10 @@ const COPY = {
   ar: {
     language: 'English',
     heading: 'التسجيل في اليوم المفتوح',
-    stepLabel: (step) => `الخطوة ${step} من 3`,
-    stepDetails: '1. المعلومات',
-    stepCode: '2. رمز البريد',
+    stepLabel: (step) => `الخطوة ${step} من ${OTP_STEP}`,
+    steps: ['الاسم الكامل', 'رقم التسجيل', 'الفعالية', 'التخصص', 'عنوان Gmail', 'رمز البريد'],
+    next: 'التالي',
+    back: 'السابق',
     configError: 'تعذر تحميل معلومات التسجيل. حاول مرة أخرى.',
     reload: 'إعادة التحميل',
     fullName: 'الاسم الكامل',
@@ -212,15 +224,19 @@ export function PublicAttendancePage() {
     }
   }
 
-  async function handleRequestCode(event) {
-    event.preventDefault()
+  function showFirstFieldError(errors) {
+    const field = FORM_FIELDS.find((name) => errors[name])
+    if (!field) return
+    setStep(FORM_FIELDS.indexOf(field) + 1)
+    setFieldErrors({ [field]: copy.fieldErrors[field] || copy.connectionError })
+  }
+
+  async function handleRequestCode() {
     if (submittingRef.current) return
 
     const { cleaned, errors } = validateOtpForm(form, events)
     if (errors && Object.keys(errors).length) {
-      setFieldErrors(
-        Object.fromEntries(Object.keys(errors).map((field) => [field, copy.fieldErrors[field]])),
-      )
+      showFirstFieldError(errors)
       return
     }
     if (!formToken) {
@@ -243,19 +259,12 @@ export function PublicAttendancePage() {
       setChallengeId(result.challenge_id)
       setOtpDigits(Array(OTP_LENGTH).fill(''))
       setResendRemaining(result.resend_after)
-      setStep(2)
+      setStep(OTP_STEP)
       setStatusMessage('')
       window.setTimeout(() => digitRefs.current[0]?.focus(), 0)
     } catch (error) {
       if (error instanceof ApiError && error.status === 422 && error.fields) {
-        setFieldErrors(
-          Object.fromEntries(
-            Object.entries(error.fields).map(([field]) => [
-              field,
-              copy.fieldErrors[field] || copy.connectionError,
-            ]),
-          ),
-        )
+        showFirstFieldError(error.fields)
       } else {
         setStatusMessage(apiMessage(error, copy))
       }
@@ -263,6 +272,25 @@ export function PublicAttendancePage() {
       submittingRef.current = false
       setIsSubmitting(false)
     }
+  }
+
+  function handleStepSubmit(event) {
+    event.preventDefault()
+    if (step === EMAIL_STEP) {
+      handleRequestCode()
+      return
+    }
+
+    const field = FORM_FIELDS[step - 1]
+    const { errors } = validateOtpForm(form, events)
+    if (errors[field]) {
+      setFieldErrors({ [field]: copy.fieldErrors[field] })
+      return
+    }
+
+    setFieldErrors({})
+    setStatusMessage('')
+    setStep(step + 1)
   }
 
   async function verifyCode(code) {
@@ -280,7 +308,7 @@ export function PublicAttendancePage() {
         full_name: result.full_name,
         event_name: selectedEvent?.name || form.event,
       })
-      setStep(3)
+      setStep(SUCCESS_STEP)
     } catch (error) {
       setStatusMessage(apiMessage(error, copy))
       if (error instanceof ApiError && error.code === 'challenge_expired') {
@@ -334,7 +362,7 @@ export function PublicAttendancePage() {
   }
 
   function changeEmail() {
-    setStep(1)
+    setStep(EMAIL_STEP)
     setChallengeId('')
     setOtpDigits(Array(OTP_LENGTH).fill(''))
     setResendRemaining(0)
@@ -352,7 +380,7 @@ export function PublicAttendancePage() {
     setStep(1)
   }
 
-  if (step === 3 && submitted) {
+  if (step === SUCCESS_STEP && submitted) {
     return (
       <PageShell narrow lang={lang}>
         <section className="ib-success-stage" aria-labelledby="success-heading">
@@ -382,8 +410,8 @@ export function PublicAttendancePage() {
       </div>
       <Card title={copy.heading} headingAs="h1" className="ib-form-card">
         <div className="ib-step-indicator" aria-label={copy.stepLabel(step)}>
-          <span aria-current={step === 1 ? 'step' : undefined}>{copy.stepDetails}</span>
-          <span aria-current={step === 2 ? 'step' : undefined}>{copy.stepCode}</span>
+          <span>{copy.stepLabel(step)}</span>
+          <span aria-current="step">{copy.steps[step - 1]}</span>
         </div>
         <div className="ib-live-region" aria-live="polite">
           {statusMessage && <Alert variant="error">{statusMessage}</Alert>}
@@ -394,8 +422,8 @@ export function PublicAttendancePage() {
           )}
         </div>
 
-        {step === 1 ? (
-          <form className="ib-form" onSubmit={handleRequestCode} noValidate>
+        {step <= FORM_FIELDS.length ? (
+          <form className="ib-form" onSubmit={handleStepSubmit} noValidate>
             <div className="ib-honeypot" aria-hidden="true">
               <label htmlFor="hp">{copy.leaveEmpty}</label>
               <input
@@ -408,89 +436,126 @@ export function PublicAttendancePage() {
                 tabIndex={-1}
               />
             </div>
-            <TextField
-              label={copy.fullName}
-              name="full_name"
-              value={form.full_name}
-              onChange={changeField('full_name')}
-              maxLength={50}
-              dir="auto"
-              autoComplete="name"
-              error={fieldErrors.full_name}
-              disabled={isSubmitting}
-              icon={<UserIcon size={17} />}
-              required
-            />
-            <TextField
-              label={copy.registrationNumber}
-              name="registration_number"
-              value={form.registration_number}
-              onChange={changeField('registration_number')}
-              maxLength={20}
-              dir="ltr"
-              inputMode="numeric"
-              autoComplete="off"
-              error={fieldErrors.registration_number}
-              disabled={isSubmitting}
-              icon={<HashIcon size={17} />}
-              required
-            />
-            <fieldset className="ib-event-options" disabled={isSubmitting || Boolean(configError)}>
-              <legend>{copy.event}</legend>
-              {events.map((event) => (
-                <label key={event.slug} className={!event.active ? 'ib-event-option is-closed' : 'ib-event-option'}>
-                  <input
-                    type="radio"
-                    name="event"
-                    value={event.slug}
-                    checked={form.event === event.slug}
-                    disabled={!event.active}
-                    onChange={changeField('event')}
-                  />
-                  <span>{event.name}</span>
-                  {!event.active && <small>{copy.closed}</small>}
-                </label>
-              ))}
-              {fieldErrors.event && <p className="ib-error-text" role="alert">{fieldErrors.event}</p>}
-            </fieldset>
-            <SelectField
-              label={copy.specialty}
-              name="speciality"
-              value={form.speciality}
-              onChange={changeField('speciality')}
-              options={SPECIALTY_OPTIONS.map((option) => ({
-                ...option,
-                label: copy.specialties[option.value],
-              }))}
-              placeholder={copy.selectPlaceholder}
-              error={fieldErrors.speciality}
-              disabled={isSubmitting}
-              icon={<GraduationIcon size={17} />}
-              required
-            />
-            <TextField
-              label={copy.email}
-              name="email"
-              type="email"
-              value={form.email}
-              onChange={changeField('email')}
-              maxLength={254}
-              dir="ltr"
-              autoComplete="email"
-              error={fieldErrors.email}
-              disabled={isSubmitting}
-              icon={<MailIcon size={17} />}
-              required
-            />
-            <SubmitButton
-              loading={isSubmitting}
-              loadingText={copy.sending}
-              trailingIcon={<ArrowRightIcon size={17} />}
-              fullWidth
-              disabled={Boolean(configError) || !formToken}
-            >
-              {copy.sendCode}
-            </SubmitButton>
+            {step === 1 && (
+              <TextField
+                label={copy.fullName}
+                name="full_name"
+                value={form.full_name}
+                onChange={changeField('full_name')}
+                maxLength={50}
+                dir="auto"
+                autoComplete="name"
+                error={fieldErrors.full_name}
+                disabled={isSubmitting}
+                icon={<UserIcon size={17} />}
+                required
+              />
+            )}
+            {step === 2 && (
+              <TextField
+                label={copy.registrationNumber}
+                name="registration_number"
+                value={form.registration_number}
+                onChange={changeField('registration_number')}
+                maxLength={20}
+                dir="ltr"
+                inputMode="numeric"
+                autoComplete="off"
+                error={fieldErrors.registration_number}
+                disabled={isSubmitting}
+                icon={<HashIcon size={17} />}
+                required
+              />
+            )}
+            {step === 3 && (
+              <fieldset className="ib-event-options" disabled={isSubmitting || Boolean(configError)}>
+                <legend>{copy.event}</legend>
+                {events.map((event) => (
+                  <label
+                    key={event.slug}
+                    className={[
+                      'ib-event-option',
+                      !event.active && 'is-closed',
+                      form.event === event.slug && 'is-selected',
+                    ].filter(Boolean).join(' ')}
+                  >
+                    {EVENT_IMAGES[event.slug] && (
+                      <span className="ib-event-option__image">
+                        <img src={EVENT_IMAGES[event.slug]} alt="" loading="lazy" decoding="async" />
+                      </span>
+                    )}
+                    <span className="ib-event-option__body">
+                      <input
+                        type="radio"
+                        name="event"
+                        value={event.slug}
+                        checked={form.event === event.slug}
+                        disabled={!event.active}
+                        onChange={changeField('event')}
+                      />
+                      <span>{event.name}</span>
+                    </span>
+                    {!event.active && <small>{copy.closed}</small>}
+                  </label>
+                ))}
+                {fieldErrors.event && <p className="ib-error-text" role="alert">{fieldErrors.event}</p>}
+              </fieldset>
+            )}
+            {step === 4 && (
+              <SelectField
+                label={copy.specialty}
+                name="speciality"
+                value={form.speciality}
+                onChange={changeField('speciality')}
+                options={SPECIALTY_OPTIONS.map((option) => ({
+                  ...option,
+                  label: copy.specialties[option.value],
+                }))}
+                placeholder={copy.selectPlaceholder}
+                error={fieldErrors.speciality}
+                disabled={isSubmitting}
+                icon={<GraduationIcon size={17} />}
+                required
+              />
+            )}
+            {step === EMAIL_STEP && (
+              <TextField
+                label={copy.email}
+                name="email"
+                type="email"
+                value={form.email}
+                onChange={changeField('email')}
+                maxLength={254}
+                dir="ltr"
+                autoComplete="email"
+                error={fieldErrors.email}
+                disabled={isSubmitting}
+                icon={<MailIcon size={17} />}
+                required
+              />
+            )}
+            <div className="ib-form-actions">
+              <SubmitButton
+                loading={isSubmitting}
+                loadingText={copy.sending}
+                trailingIcon={<ArrowRightIcon size={17} />}
+                fullWidth
+                disabled={step === EMAIL_STEP && (Boolean(configError) || !formToken)}
+              >
+                {step === EMAIL_STEP ? copy.sendCode : copy.next}
+              </SubmitButton>
+              {step > 1 && (
+                <SubmitButton
+                  type="button"
+                  variant="secondary"
+                  fullWidth
+                  disabled={isSubmitting}
+                  onClick={() => setStep(step - 1)}
+                >
+                  {copy.back}
+                </SubmitButton>
+              )}
+            </div>
           </form>
         ) : (
           <section className="ib-otp-step" aria-labelledby="otp-heading">
