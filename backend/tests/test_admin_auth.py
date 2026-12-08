@@ -1,5 +1,5 @@
 import bcrypt
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from app import create_app
 from app.auth import CSRF_COOKIE_NAME, SESSION_COOKIE_NAME, admin_required
@@ -9,7 +9,13 @@ from scripts import hash_password as hash_script
 from transport_helpers import secure_post
 
 
-def _make_auth_app(tmp_path, password="CorrectAdminPassword!2026", **extra_cfg):
+def _make_auth_app(
+    tmp_path,
+    password="CorrectAdminPassword!2026",
+    *,
+    enforce_sqlite_foreign_keys=False,
+    **extra_cfg,
+):
     db_path = tmp_path / "auth_test.db"
     pw_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(rounds=4)).decode("utf-8")
     cfg = {
@@ -30,6 +36,13 @@ def _make_auth_app(tmp_path, password="CorrectAdminPassword!2026", **extra_cfg):
         return {"ok": True}, 200
 
     engine, session_factory = get_engine_and_session(app.config)
+    if enforce_sqlite_foreign_keys:
+        @event.listens_for(engine, "connect")
+        def enable_sqlite_foreign_keys(connection, _):
+            cursor = connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.close()
+
     Base.metadata.create_all(engine)
     return app, session_factory
 
@@ -97,6 +110,17 @@ def test_correct_password_logs_in_sets_cookie_flags_and_allows_me(tmp_path):
         assert admin_session.token_hash != client.get_cookie(SESSION_COOKIE_NAME).value
         assert len(admin_session.csrf_hash) == 64
         assert session.scalar(select(AdminAuditLog).where(AdminAuditLog.action == "login")) is not None
+
+
+def test_login_inserts_session_before_audit_record_when_foreign_keys_are_enforced(tmp_path):
+    app, _ = _make_auth_app(tmp_path, enforce_sqlite_foreign_keys=True)
+    response = secure_post(
+        app.test_client(),
+        "/api/admin/login",
+        {"password": "CorrectAdminPassword!2026"},
+        headers=_csrf_headers(),
+    )
+    assert response.status_code == 200
 
 
 def test_wrong_password_rejected_with_generic_message_and_delay(tmp_path, monkeypatch):

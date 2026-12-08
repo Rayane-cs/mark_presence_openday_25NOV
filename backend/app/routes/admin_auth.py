@@ -80,6 +80,7 @@ def admin_login():
         return json_error(401, "invalid_credentials", "Invalid credentials.")
 
     admin_session, token, csrf_token = create_admin_session(db, current_app.config, ip_hash)
+    db.flush()
     db.add(AdminAuditLog(session_id=admin_session.id, action="login", detail="login"))
     db.commit()
     resp = make_response(jsonify({"authenticated": True}), 200)
