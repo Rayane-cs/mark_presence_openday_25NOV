@@ -204,7 +204,7 @@ describe('Routing and noindex meta injection', () => {
 })
 
 describe('API client', () => {
-  it('uses same-origin credentials and sets X-Requested-With on POST', async () => {
+  it('hex encodes JSON and uses the secure text transport for POST', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       headers: { get: () => 'application/json' },
@@ -219,12 +219,12 @@ describe('API client', () => {
       expect.objectContaining({
         method: 'POST',
         credentials: 'same-origin',
-        headers: expect.objectContaining({
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'XMLHttpRequest',
-        }),
+        body: '7b2270617373776f7264223a2274657374227d',
       }),
     )
+    const headers = fetchMock.mock.calls[0][1].headers
+    expect(headers.get('Content-Type')).toBe('text/plain')
+    expect(headers.get('X-Requested-With')).toBe('XMLHttpRequest')
   })
 })
 

@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app import create_app, mailer
 from app.db import Base, get_engine_and_session
 from app.models import Attendance, EmailLog
+from transport_helpers import secure_post
 from app.time_utils import utc_now
 from scripts import send_test_email
 
@@ -74,7 +75,7 @@ def test_post_attendance_sends_gmail_smtp_and_records_email_log(tmp_path, monkey
 
     monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSMTP)
 
-    res = app.test_client().post("/api/attendance", json=_attendance_payload())
+    res = secure_post(app.test_client(), "/api/attendance", _attendance_payload())
     assert res.status_code == 201
     body = res.get_json()
     assert body["email_status"] == "sent"
@@ -147,7 +148,7 @@ def test_smtp_auth_error_and_timeout_keep_attendance_and_mark_failed(
 
     monkeypatch.setattr(smtplib, "SMTP_SSL", FailingSMTP)
 
-    res = app.test_client().post("/api/attendance", json=_attendance_payload())
+    res = secure_post(app.test_client(), "/api/attendance", _attendance_payload())
     assert res.status_code == 201
     assert res.get_json()["email_status"] == "failed"
 
@@ -187,10 +188,11 @@ def test_duplicate_registration_does_not_send_second_email(tmp_path, monkeypatch
     monkeypatch.setattr(smtplib, "SMTP_SSL", CountingSMTP)
     client = app.test_client()
 
-    r1 = client.post("/api/attendance", json=_attendance_payload())
-    r2 = client.post(
+    r1 = secure_post(client, "/api/attendance", _attendance_payload())
+    r2 = secure_post(
+        client,
         "/api/attendance",
-        json=_attendance_payload(registration_number=" 2025 / inf - 101 "),
+        _attendance_payload(registration_number=" 2025 / inf - 101 "),
     )
 
     assert r1.status_code == 201

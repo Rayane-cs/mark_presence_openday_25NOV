@@ -3,6 +3,7 @@ from sqlalchemy import select
 from app import create_app, email_service
 from app.db import Base, get_engine_and_session
 from app.models import Attendance
+from transport_helpers import secure_post
 
 
 def _make_test_app(tmp_path):
@@ -45,9 +46,10 @@ def test_successful_insert_uses_db_default_and_triggers_post_commit_hook(tmp_pat
 
     monkeypatch.setattr(email_service, "trigger_confirmation_email", fake_hook)
 
-    res = app.test_client().post(
+    res = secure_post(
+        app.test_client(),
         "/api/attendance",
-        json=_sample_payload(
+        _sample_payload(
             full_name="  Amine   Benali  ",
             registration_number=" 2025 / inf - 007 ",
         ),
@@ -62,8 +64,11 @@ def test_successful_insert_uses_db_default_and_triggers_post_commit_hook(tmp_pat
         "track",
         "level",
         "email",
+        "event",
         "created_at",
         "email_status",
+        "status",
+        "lang",
     }
     assert "id" not in body
     assert body["full_name"] == "Amine Benali"
@@ -89,13 +94,14 @@ def test_duplicate_registration_with_different_casing_and_spacing_returns_409_wi
     )
 
     client = app.test_client()
-    first = client.post("/api/attendance", json=_sample_payload())
+    first = secure_post(client, "/api/attendance", _sample_payload())
     assert first.status_code == 201
     assert len(hook_calls) == 1
 
-    duplicate = client.post(
+    duplicate = secure_post(
+        client,
         "/api/attendance",
-        json={
+        {
             "full_name": "Different Person",
             "registration_number": "  2025 / inf - 007  ",
             "specialty": "math",
@@ -105,8 +111,8 @@ def test_duplicate_registration_with_different_casing_and_spacing_returns_409_wi
     )
     assert duplicate.status_code == 409
     assert duplicate.get_json() == {
-        "code": "duplicate_registration",
-        "error": "This registration number is already marked present. No changes were made.",
+        "code": "already_registered",
+        "error": "This registration is already recorded. No changes were made.",
     }
     # A 409 must never trigger an email.
     assert len(hook_calls) == 1
@@ -121,18 +127,20 @@ def test_duplicate_registration_with_different_casing_and_spacing_returns_409_wi
         assert rows[0].email == "amine.benali@example.com"
 
 
-def test_duplicate_email_with_different_registration_number_is_allowed(tmp_path, monkeypatch):
+def test_duplicate_email_with_different_registration_number_returns_409(tmp_path, monkeypatch):
     app, session_factory = _make_test_app(tmp_path)
     monkeypatch.setattr(email_service, "trigger_confirmation_email", lambda *_: None)
     client = app.test_client()
 
-    r1 = client.post(
+    r1 = secure_post(
+        client,
         "/api/attendance",
-        json=_sample_payload(registration_number="2025/INF-001", email="shared@example.com"),
+        _sample_payload(registration_number="2025/INF-001", email="shared@example.com"),
     )
-    r2 = client.post(
+    r2 = secure_post(
+        client,
         "/api/attendance",
-        json=_sample_payload(
+        _sample_payload(
             full_name="Second Student",
             registration_number="2025/INF-002",
             email="shared@example.com",
@@ -140,10 +148,10 @@ def test_duplicate_email_with_different_registration_number_is_allowed(tmp_path,
     )
 
     assert r1.status_code == 201
-    assert r2.status_code == 201
+    assert r2.status_code == 409
     with session_factory() as session:
         rows = session.scalars(select(Attendance)).all()
-        assert len(rows) == 2
+        assert len(rows) == 1
 
 
 def test_sql_injection_payloads_rejected_and_apostrophe_stored_safely(tmp_path, monkeypatch):
@@ -151,24 +159,27 @@ def test_sql_injection_payloads_rejected_and_apostrophe_stored_safely(tmp_path, 
     monkeypatch.setattr(email_service, "trigger_confirmation_email", lambda *_: None)
     client = app.test_client()
 
-    bad = client.post(
+    bad = secure_post(
+        client,
         "/api/attendance",
-        json=_sample_payload(full_name="Robert'); DROP TABLE attendances;--"),
+        _sample_payload(full_name="Robert'); DROP TABLE attendances;--"),
     )
     assert bad.status_code == 422
     assert "full_name" in bad.get_json()["fields"]
 
-    bad_reg = client.post(
+    bad_reg = secure_post(
+        client,
         "/api/attendance",
-        json=_sample_payload(registration_number="2025' OR 1=1--"),
+        _sample_payload(registration_number="2025' OR 1=1--"),
     )
     assert bad_reg.status_code == 422
     assert "registration_number" in bad_reg.get_json()["fields"]
 
     # Legitimate apostrophe name is safely stored via parameterized SQL.
-    ok = client.post(
+    ok = secure_post(
+        client,
         "/api/attendance",
-        json=_sample_payload(full_name="Élodie d'Artagnan", registration_number="2025/INF-099"),
+        _sample_payload(full_name="Élodie d'Artagnan", registration_number="2025/INF-099"),
     )
     assert ok.status_code == 201
     with session_factory() as session:
@@ -189,9 +200,10 @@ def test_invalid_fields_unknown_fields_and_bad_requests_return_422_and_never_hit
     )
     client = app.test_client()
 
-    r422 = client.post(
+    r422 = secure_post(
+        client,
         "/api/attendance",
-        json={
+        {
             "full_name": "A",
             "registration_number": "bad",
             "specialty": "BIO",
@@ -213,13 +225,16 @@ def test_invalid_fields_unknown_fields_and_bad_requests_return_422_and_never_hit
     }
 
     r415 = client.post("/api/attendance", data="hello", content_type="text/plain")
-    assert r415.status_code == 415
+    assert r415.status_code == 400
+    assert r415.get_json() == {"code": "invalid_request"}
 
     r400 = client.post("/api/attendance", data="{bad json", content_type="application/json")
     assert r400.status_code == 400
+    assert r400.get_json() == {"code": "invalid_request"}
 
     r413 = client.post("/api/attendance", data="x" * 5000, content_type="application/json")
-    assert r413.status_code == 413
+    assert r413.status_code == 400
+    assert r413.get_json() == {"code": "invalid_request"}
 
     assert hook_calls == []
     with session_factory() as session:
@@ -231,7 +246,7 @@ def test_missing_gmail_config_skips_email_logs_warning_and_keeps_pending(tmp_pat
     app.config.update({"GMAIL_USER": "", "GMAIL_APP_PASSWORD": "", "MAIL_FROM": ""})
 
     with caplog.at_level("WARNING"):
-        res = app.test_client().post("/api/attendance", json=_sample_payload())
+        res = secure_post(app.test_client(), "/api/attendance", _sample_payload())
 
     assert res.status_code == 201
     assert res.get_json()["email_status"] == "pending"
@@ -252,9 +267,10 @@ def test_ing_track_persistence_and_cross_field_validation(tmp_path, monkeypatch)
     monkeypatch.setattr(email_service, "trigger_confirmation_email", lambda *_: None)
     client = app.test_client()
 
-    ok = client.post(
+    ok = secure_post(
+        client,
         "/api/attendance",
-        json=_sample_payload(
+        _sample_payload(
             registration_number="2025/ING-001",
             specialty="INFORMATIQUE",
             track="ING",
@@ -267,9 +283,10 @@ def test_ing_track_persistence_and_cross_field_validation(tmp_path, monkeypatch)
 
     # Invalid combinations rejected with 422
     assert (
-        client.post(
+        secure_post(
+            client,
             "/api/attendance",
-            json=_sample_payload(
+            _sample_payload(
                 registration_number="2025/ING-002",
                 specialty="MATH",
                 track="ING",
@@ -279,9 +296,10 @@ def test_ing_track_persistence_and_cross_field_validation(tmp_path, monkeypatch)
         == 422
     )
     assert (
-        client.post(
+        secure_post(
+            client,
             "/api/attendance",
-            json=_sample_payload(
+            _sample_payload(
                 registration_number="2025/ING-003",
                 specialty="INFORMATIQUE",
                 track="ING",
@@ -291,9 +309,10 @@ def test_ing_track_persistence_and_cross_field_validation(tmp_path, monkeypatch)
         == 422
     )
     assert (
-        client.post(
+        secure_post(
+            client,
             "/api/attendance",
-            json=_sample_payload(
+            _sample_payload(
                 registration_number="2025/LMD-004",
                 specialty="INFORMATIQUE",
                 track="LMD",
@@ -304,9 +323,10 @@ def test_ing_track_persistence_and_cross_field_validation(tmp_path, monkeypatch)
     )
     # Missing track defaults to LMD and rejects Y1
     assert (
-        client.post(
+        secure_post(
+            client,
             "/api/attendance",
-            json=_sample_payload(
+            _sample_payload(
                 registration_number="2025/LMD-005",
                 specialty="INFORMATIQUE",
                 level="Y1",

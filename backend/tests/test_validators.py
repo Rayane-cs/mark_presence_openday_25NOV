@@ -1,6 +1,6 @@
 import pytest
 
-from app.validators import validate_attendance_payload
+from app.validators import validate_attendance_payload, validate_otp_request
 
 
 def _valid_payload(**overrides):
@@ -200,3 +200,62 @@ def test_rejects_invalid_and_malicious_inputs(field, bad_value):
     cleaned, errors = validate_attendance_payload(_valid_payload(**{field: bad_value}))
     assert cleaned is None
     assert field in errors
+
+
+def _otp_payload(**overrides):
+    payload = {
+        "full_name": "Amine Benali",
+        "registration_number": "2025123456",
+        "email": "student123@gmail.com",
+        "event": "game_jam",
+        "speciality": "INFORMATIQUE",
+        "lang": "en",
+        "form_token": "signed-token",
+        "hp": "",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_otp_request_uses_strict_fields_and_normalizes_name_email_and_speciality():
+    cleaned, errors = validate_otp_request(
+        _otp_payload(full_name="  Ａｍｉｎｅ Benali  ", email="STUDENT123@GMAIL.COM")
+    )
+    assert errors == {}
+    assert cleaned == {
+        "full_name": "Amine Benali",
+        "registration_number": "2025123456",
+        "email": "student123@gmail.com",
+        "event": "game_jam",
+        "speciality": "INFORMATIQUE",
+        "lang": "en",
+        "form_token": "signed-token",
+        "hp": "",
+    }
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("registration_number", "１２３４５６"),
+        ("registration_number", "123 456"),
+        ("email", "student@example.com"),
+        ("email", "student+tag@gmail.com"),
+        ("email", "😀student@gmail.com"),
+        ("event", "inactive_event"),
+        ("speciality", "BIOLOGY"),
+        ("lang", []),
+        ("form_token", None),
+        ("hp", 0),
+    ],
+)
+def test_otp_request_rejects_invalid_values(field, value):
+    cleaned, errors = validate_otp_request(_otp_payload(**{field: value}))
+    assert cleaned is None
+    assert field in errors
+
+
+def test_otp_request_rejects_unknown_fields():
+    cleaned, errors = validate_otp_request(_otp_payload(admin=True))
+    assert cleaned is None
+    assert errors == {"admin": "invalid_request"}

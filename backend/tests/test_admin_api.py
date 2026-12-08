@@ -9,6 +9,7 @@ import bcrypt
 from app import create_app
 from app.db import Base, get_engine_and_session
 from app.models import Attendance, EmailLog
+from transport_helpers import secure_post
 
 
 ADMIN_PW = "AdminSecretPass!2026"
@@ -38,9 +39,10 @@ def _make_admin_app(tmp_path, **extra_cfg):
 
 def _login_client(app):
     client = app.test_client()
-    res = client.post(
+    res = secure_post(
+        client,
         "/api/admin/login",
-        json={"password": ADMIN_PW},
+        {"password": ADMIN_PW},
         headers={
             "X-Requested-With": "XMLHttpRequest",
             "Origin": "https://openday.example.com",
@@ -368,9 +370,10 @@ def test_admin_retry_emails_csrf_and_retries_failed_and_pending(tmp_path, monkey
 
     monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSMTP)
 
-    retry_res = client.post(
+    retry_res = secure_post(
+        client,
         "/api/admin/emails/retry",
-        json={"limit": 10},
+        {"limit": 10},
         headers={
             "X-Requested-With": "XMLHttpRequest",
             "Origin": "https://openday.example.com",

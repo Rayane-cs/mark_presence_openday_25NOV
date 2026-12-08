@@ -1,6 +1,6 @@
 import time
 
-from flask import Blueprint, current_app, jsonify, make_response, request
+from flask import Blueprint, current_app, g, jsonify, make_response, request
 
 from app.auth import (
     FAILURE_DELAY_SECONDS,
@@ -27,10 +27,7 @@ def admin_login():
     if not ok:
         return json_error(403, "csrf_failed", reason)
 
-    if not request.is_json:
-        return json_error(415, "unsupported_media_type", "Content-Type must be application/json.")
-
-    data = request.get_json(silent=True)
+    data = g.request_json
     if not isinstance(data, dict):
         return json_error(400, "bad_request", "Request body must be a JSON object.")
 

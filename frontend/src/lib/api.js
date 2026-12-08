@@ -19,27 +19,36 @@ export function buildUrl(path) {
   return `${API_BASE}${cleanPath}`
 }
 
-export async function apiRequest(path, options = {}) {
-  const method = (options.method || 'GET').toUpperCase()
-  const headers = { ...(options.headers || {}) }
+function encodeRequestBody(body) {
+  const json = typeof body === 'string' ? body : JSON.stringify(body)
+  if (typeof json !== 'string') throw new TypeError('Request body must be JSON serializable.')
+  return Array.from(new TextEncoder().encode(json), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('')
+}
 
-  if (options.body !== undefined && !headers['Content-Type']) {
-    headers['Content-Type'] = 'application/json'
+export async function secureFetch(path, options = {}) {
+  const method = (options.method || 'GET').toUpperCase()
+  const headers = new Headers(options.headers)
+
+  if (options.body !== undefined) {
+    headers.set('Content-Type', 'text/plain')
   }
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-    headers['X-Requested-With'] = 'XMLHttpRequest'
+    headers.set('X-Requested-With', 'XMLHttpRequest')
   }
 
-  const response = await fetch(buildUrl(path), {
+  return fetch(buildUrl(path), {
     ...options,
     method,
     headers,
     credentials: 'same-origin',
-    body:
-      options.body !== undefined && typeof options.body !== 'string'
-        ? JSON.stringify(options.body)
-        : options.body,
+    body: options.body === undefined ? undefined : encodeRequestBody(options.body),
   })
+}
+
+export async function apiRequest(path, options = {}) {
+  const response = await secureFetch(path, options)
 
   const isJson = (response.headers.get('content-type') || '').includes('application/json')
   const payload = isJson ? await response.json().catch(() => null) : null
@@ -57,7 +66,7 @@ export async function apiRequest(path, options = {}) {
 }
 
 export async function downloadFile(path) {
-  const response = await fetch(buildUrl(path), {
+  const response = await secureFetch(path, {
     method: 'GET',
     credentials: 'same-origin',
   })

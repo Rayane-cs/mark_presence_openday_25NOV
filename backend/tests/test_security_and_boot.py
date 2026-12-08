@@ -1,14 +1,15 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from flask import request
+from flask import g
 import pytest
 from sqlalchemy.pool import NullPool
 
 from app import create_app
 from app.db import Base, build_connect_args, get_db, get_engine_and_session, normalize_db_url
-from app.models import Attendance
+from app.models import Attendance, Event
 from app.time_utils import to_utc_iso
+from transport_helpers import encode_json_body, secure_post
 
 
 EXPECTED_HEADERS = {
@@ -112,7 +113,7 @@ def test_consistent_json_errors_and_no_stack_trace_leak():
 
     @app.post("/api/echo")
     def echo():
-        return request.get_json(silent=True) or {}, 200
+        return g.request_json, 200
 
     client = app.test_client()
 
@@ -124,18 +125,69 @@ def test_consistent_json_errors_and_no_stack_trace_leak():
     assert r405.status_code == 405
     assert r405.get_json() == {"code": "method_not_allowed", "error": "Method not allowed."}
 
-    r413 = client.post("/api/echo", data="x" * 128, content_type="application/json")
-    assert r413.status_code == 413
-    assert r413.get_json() == {
-        "code": "payload_too_large",
-        "error": "Request body too large.",
-    }
+    r413 = client.post("/api/echo", data="x" * 128, content_type="text/plain")
+    assert r413.status_code == 400
+    assert r413.get_json() == {"code": "invalid_request"}
 
     r500 = client.get("/api/boom")
     assert r500.status_code == 500
     assert r500.get_json() == {"code": "internal_error", "error": "Internal server error."}
     assert "secret-db-password-leak" not in r500.get_data(as_text=True)
     assert "Traceback" not in r500.get_data(as_text=True)
+
+
+def test_hex_transport_requires_small_strict_utf8_json_object():
+    app = create_app({"TESTING": True, "MAX_CONTENT_LENGTH": 4608})
+
+    @app.post("/api/echo")
+    def echo():
+        return g.request_json, 200
+
+    client = app.test_client()
+    valid = secure_post(client, "/api/echo", {"name": "علي"})
+    assert valid.status_code == 200
+    assert valid.get_json() == {"name": "علي"}
+
+    for body, content_type in (
+        ("{}", "application/json"),
+        ("7", "text/plain"),
+        ("7b7d00", "text/plain"),
+        ("7b2278223a312c2278223a327d", "text/plain"),
+        (encode_json_body({"x": "a" * 2045}), "text/plain"),
+        (encode_json_body([]), "text/plain"),
+    ):
+        response = client.post("/api/echo", data=body, content_type=content_type)
+        assert response.status_code == 400
+        assert response.get_json() == {"code": "invalid_request"}
+
+
+def test_public_config_lists_only_active_events_and_issues_signed_form_token(tmp_path):
+    app = create_app(
+        {
+            "TESTING": True,
+            "DATABASE_URL": f"sqlite:///{tmp_path / 'public-config.db'}",
+            "SECRET_KEY": "test-form-secret",
+        }
+    )
+    engine, session_factory = get_engine_and_session(app.config)
+    Base.metadata.create_all(engine)
+    with session_factory() as session:
+        session.add_all(
+            [
+                Event(slug="game_jam", name="Game Jam", is_active=True),
+                Event(slug="huawei_ict", name="Huawei ICT", is_active=False),
+            ]
+        )
+        session.commit()
+
+    response = app.test_client().get("/api/public/config")
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["events"] == [
+        {"slug": "game_jam", "name": "Game Jam", "active": True},
+        {"slug": "huawei_ict", "name": "Huawei ICT", "active": False},
+    ]
+    assert body["form_token"]
 
 
 def test_db_url_postgres_nullpool_and_session_teardown(tmp_path):

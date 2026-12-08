@@ -1,4 +1,5 @@
 from datetime import datetime
+from uuid import UUID, uuid4
 
 from sqlalchemy import (
     Boolean,
@@ -9,6 +10,8 @@ from sqlalchemy import (
     Identity,
     Integer,
     String,
+    Text,
+    Uuid,
     UniqueConstraint,
     text,
 )
@@ -20,10 +23,28 @@ from app.time_utils import to_utc_iso
 BIGINT_TYPE = BigInteger().with_variant(Integer, "sqlite")
 
 
+class Event(Base):
+    __tablename__ = "events"
+    __table_args__ = (
+        CheckConstraint("slug IN ('game_jam', 'huawei_ict')", name="chk_events_slug"),
+    )
+
+    slug: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+    updated_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 class Attendance(Base):
     __tablename__ = "attendances"
     __table_args__ = (
-        UniqueConstraint("registration_number", name="uq_registration"),
+        UniqueConstraint(
+            "event", "registration_number", name="uq_attendance_event_registration"
+        ),
+        UniqueConstraint("event", "email", name="uq_attendance_event_email"),
         CheckConstraint(
             "specialty IN ('INFORMATIQUE', 'MATH', 'PHYS', 'CHIM')",
             name="chk_attendances_specialty",
@@ -45,19 +66,35 @@ class Attendance(Base):
             "email_status IN ('pending', 'sending', 'sent', 'failed')",
             name="chk_attendances_email_status",
         ),
+        CheckConstraint("status IN ('valid', 'spam', 'fake')", name="chk_attendances_status"),
+        CheckConstraint("lang IN ('en', 'ar')", name="chk_attendances_lang"),
     )
 
     id: Mapped[int] = mapped_column(BIGINT_TYPE, Identity(), primary_key=True)
+    event: Mapped[str] = mapped_column(
+        String(32), ForeignKey("events.slug"), nullable=False, default="game_jam",
+        server_default=text("'game_jam'")
+    )
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     registration_number: Mapped[str] = mapped_column(String(30), nullable=False)
     specialty: Mapped[str] = mapped_column(String(20), nullable=False)
     track: Mapped[str] = mapped_column(
         String(3), nullable=False, default="LMD", server_default=text("'LMD'")
     )
-    level: Mapped[str] = mapped_column(String(2), nullable=False)
+    level: Mapped[str | None] = mapped_column(String(2), nullable=True)
     email: Mapped[str] = mapped_column(String(254), nullable=False)
     email_status: Mapped[str] = mapped_column(
         String(10), nullable=False, default="pending", server_default=text("'pending'")
+    )
+    status: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="valid", server_default=text("'valid'")
+    )
+    status_changed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lang: Mapped[str] = mapped_column(
+        String(2), nullable=False, default="en", server_default=text("'en'")
     )
     email_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -76,8 +113,11 @@ class Attendance(Base):
             "track": self.track,
             "level": self.level,
             "email": self.email,
+            "event": self.event,
             "created_at": to_utc_iso(self.created_at),
             "email_status": self.email_status,
+            "status": self.status,
+            "lang": self.lang,
         }
 
     def to_dict(self) -> dict:
@@ -132,4 +172,84 @@ class LoginAttempt(Base):
     )
     success: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
+    )
+
+
+class OtpChallenge(Base):
+    __tablename__ = "otp_challenges"
+    __table_args__ = (
+        CheckConstraint("lang IN ('en', 'ar')", name="chk_otp_challenges_lang"),
+        CheckConstraint("attempts BETWEEN 0 AND 3", name="chk_otp_challenges_attempts"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    event: Mapped[str] = mapped_column(String(32), ForeignKey("events.slug"), nullable=False)
+    full_name: Mapped[str | None] = mapped_column(String(50))
+    registration_number: Mapped[str | None] = mapped_column(String(20))
+    speciality: Mapped[str | None] = mapped_column(String(20))
+    email: Mapped[str | None] = mapped_column(String(254))
+    lang: Mapped[str] = mapped_column(String(2), nullable=False)
+    code_hmac: Mapped[str] = mapped_column(String(64), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+    ip_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class RateEvent(Base):
+    __tablename__ = "rate_events"
+    __table_args__ = (
+        CheckConstraint("kind IN ('otp_ip', 'otp_email')", name="chk_rate_events_kind"),
+    )
+
+    id: Mapped[int] = mapped_column(BIGINT_TYPE, Identity(), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    key_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class AdminSession(Base):
+    __tablename__ = "admin_sessions"
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    csrf_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    ip_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AdminAuditLog(Base):
+    __tablename__ = "admin_audit_log"
+
+    id: Mapped[int] = mapped_column(BIGINT_TYPE, Identity(), primary_key=True)
+    session_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("admin_sessions.id", ondelete="SET NULL")
+    )
+    action: Mapped[str] = mapped_column(String(32), nullable=False)
+    event: Mapped[str | None] = mapped_column(String(32))
+    entity_id: Mapped[str | None] = mapped_column(Text)
+    detail: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class SecurityEvent(Base):
+    __tablename__ = "security_events"
+
+    id: Mapped[int] = mapped_column(BIGINT_TYPE, Identity(), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    ip_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    detail: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
     )

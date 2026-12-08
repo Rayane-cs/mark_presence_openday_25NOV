@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify
 from sqlalchemy.exc import IntegrityError
 
 from app import email_service
@@ -9,26 +9,9 @@ from app.validators import validate_attendance_payload
 
 attendance_bp = Blueprint("attendance", __name__)
 
-# Tight cap for public check-in payloads (~4.5x max valid UTF-8 JSON size)
-MAX_ATTENDANCE_BODY_BYTES = 4096
-
-
 @attendance_bp.post("/api/attendance")
 def submit_attendance():
-    if request.content_length is not None and request.content_length > MAX_ATTENDANCE_BODY_BYTES:
-        return json_error(413, "payload_too_large", "Request body too large.")
-
-    raw_body = request.get_data()
-    if len(raw_body) > MAX_ATTENDANCE_BODY_BYTES:
-        return json_error(413, "payload_too_large", "Request body too large.")
-
-    if not request.is_json:
-        return json_error(415, "unsupported_media_type", "Content-Type must be application/json.")
-
-    data = request.get_json(silent=True)
-    if data is None:
-        return json_error(400, "bad_request", "Request body must be valid JSON.")
-
+    data = g.request_json
     cleaned, errors = validate_attendance_payload(data)
     if errors:
         return json_error(422, "validation_error", "Validation failed.", fields=errors)
@@ -42,8 +25,8 @@ def submit_attendance():
         db.rollback()
         return json_error(
             409,
-            "duplicate_registration",
-            "This registration number is already marked present. No changes were made.",
+            "already_registered",
+            "This registration is already recorded. No changes were made.",
         )
 
     db.refresh(attendance)

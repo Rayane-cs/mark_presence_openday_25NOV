@@ -95,6 +95,13 @@ function renderAdmin() {
   )
 }
 
+function decodeRequestBody(body) {
+  const bytes = Uint8Array.from(body.match(/.{2}/g) || [], (byte) =>
+    Number.parseInt(byte, 16),
+  )
+  return JSON.parse(new TextDecoder().decode(bytes))
+}
+
 describe('Admin login, rate-limit, and logout', () => {
   it('checks /admin/me, displays 429 wait message and generic 401 error, then logs in and out', async () => {
     const fetchMock = vi.fn((url, opts = {}) => {
@@ -103,7 +110,7 @@ describe('Admin login, rate-limit, and logout', () => {
         return jsonResponse({ code: 'unauthorized' }, { ok: false, status: 401 })
       }
       if (path.endsWith('/admin/login') && opts.method === 'POST') {
-        const body = JSON.parse(opts.body)
+        const body = decodeRequestBody(opts.body)
         if (body.password === 'locked') {
           return jsonResponse(
             { error: 'Too many failed login attempts.' },

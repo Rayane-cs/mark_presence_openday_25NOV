@@ -6,6 +6,7 @@ from app.auth import SESSION_COOKIE_NAME, admin_required
 from app.db import Base, get_engine_and_session
 from app.models import LoginAttempt
 from scripts import hash_password as hash_script
+from transport_helpers import secure_post
 
 
 def _make_auth_app(tmp_path, password="CorrectAdminPassword!2026", **extra_cfg):
@@ -44,9 +45,10 @@ def test_correct_password_logs_in_sets_cookie_flags_and_allows_me(tmp_path):
     app, session_factory = _make_auth_app(tmp_path)
     client = app.test_client()
 
-    res = client.post(
+    res = secure_post(
+        client,
         "/api/admin/login",
-        json={"password": "CorrectAdminPassword!2026"},
+        {"password": "CorrectAdminPassword!2026"},
         headers=_csrf_headers(),
         environ_base={"REMOTE_ADDR": "203.0.113.10"},
     )
@@ -84,9 +86,10 @@ def test_wrong_password_rejected_with_generic_message_and_delay(tmp_path, monkey
     app, _ = _make_auth_app(tmp_path, AUTH_FAILURE_DELAY=0.25)
     client = app.test_client()
 
-    res = client.post(
+    res = secure_post(
+        client,
         "/api/admin/login",
-        json={"password": "wrong-password"},
+        {"password": "wrong-password"},
         headers=_csrf_headers(),
     )
     assert res.status_code == 401
@@ -95,9 +98,10 @@ def test_wrong_password_rejected_with_generic_message_and_delay(tmp_path, monkey
     assert sleep_calls == [0.25]
 
     # Over-72-byte password also returns generic 401 cleanly (no bcrypt 500 error).
-    res_long = client.post(
+    res_long = secure_post(
+        client,
         "/api/admin/login",
-        json={"password": "x" * 100},
+        {"password": "x" * 100},
         headers=_csrf_headers(),
     )
     assert res_long.status_code == 401
@@ -108,9 +112,10 @@ def test_expired_and_tampered_tokens_rejected(tmp_path):
     app, _ = _make_auth_app(tmp_path)
     client = app.test_client()
 
-    res = client.post(
+    res = secure_post(
+        client,
         "/api/admin/login",
-        json={"password": "CorrectAdminPassword!2026"},
+        {"password": "CorrectAdminPassword!2026"},
         headers=_csrf_headers(),
     )
     assert res.status_code == 200
@@ -134,9 +139,10 @@ def test_password_hash_rotation_invalidates_existing_sessions(tmp_path):
     app, _ = _make_auth_app(tmp_path)
     client = app.test_client()
 
-    res = client.post(
+    res = secure_post(
+        client,
         "/api/admin/login",
-        json={"password": "CorrectAdminPassword!2026"},
+        {"password": "CorrectAdminPassword!2026"},
         headers=_csrf_headers(),
     )
     assert res.status_code == 200
@@ -154,17 +160,19 @@ def test_sixth_failed_attempt_returns_429_with_retry_after(tmp_path):
     client = app.test_client()
 
     for _ in range(5):
-        r = client.post(
+        r = secure_post(
+            client,
             "/api/admin/login",
-            json={"password": "bad-password"},
+            {"password": "bad-password"},
             headers=_csrf_headers(),
             environ_base={"REMOTE_ADDR": "198.51.100.7"},
         )
         assert r.status_code == 401
 
-    blocked = client.post(
+    blocked = secure_post(
+        client,
         "/api/admin/login",
-        json={"password": "CorrectAdminPassword!2026"},
+        {"password": "CorrectAdminPassword!2026"},
         headers=_csrf_headers(),
         environ_base={"REMOTE_ADDR": "198.51.100.7"},
     )
@@ -173,9 +181,10 @@ def test_sixth_failed_attempt_returns_429_with_retry_after(tmp_path):
     assert blocked.headers.get("X-Robots-Tag") == "noindex, nofollow"
 
     # Different IP is not rate-limited.
-    other_ip = client.post(
+    other_ip = secure_post(
+        client,
         "/api/admin/login",
-        json={"password": "CorrectAdminPassword!2026"},
+        {"password": "CorrectAdminPassword!2026"},
         headers=_csrf_headers(),
         environ_base={"REMOTE_ADDR": "198.51.100.8"},
     )
@@ -191,9 +200,10 @@ def test_protected_endpoint_requires_cookie_and_logout_clears_it(tmp_path):
         client.post("/api/admin/protected-action", headers=_csrf_headers()).status_code == 401
     )
 
-    login = client.post(
+    login = secure_post(
+        client,
         "/api/admin/login",
-        json={"password": "CorrectAdminPassword!2026"},
+        {"password": "CorrectAdminPassword!2026"},
         headers=_csrf_headers(),
     )
     assert login.status_code == 200
@@ -213,18 +223,20 @@ def test_csrf_blocks_missing_header_and_bad_origin(tmp_path):
     client = app.test_client()
 
     # Missing X-Requested-With on login
-    r1 = client.post(
+    r1 = secure_post(
+        client,
         "/api/admin/login",
-        json={"password": "CorrectAdminPassword!2026"},
+        {"password": "CorrectAdminPassword!2026"},
         headers={"Origin": "https://openday.example.com"},
     )
     assert r1.status_code == 403
     assert r1.get_json()["code"] == "csrf_failed"
 
     # Wrong Origin on login
-    r2 = client.post(
+    r2 = secure_post(
+        client,
         "/api/admin/login",
-        json={"password": "CorrectAdminPassword!2026"},
+        {"password": "CorrectAdminPassword!2026"},
         headers=_csrf_headers(origin="https://evil.example.com"),
     )
     assert r2.status_code == 403
@@ -232,9 +244,10 @@ def test_csrf_blocks_missing_header_and_bad_origin(tmp_path):
 
     # Log in legitimately, then test missing X-Requested-With on protected POST
     assert (
-        client.post(
+        secure_post(
+            client,
             "/api/admin/login",
-            json={"password": "CorrectAdminPassword!2026"},
+            {"password": "CorrectAdminPassword!2026"},
             headers=_csrf_headers(),
         ).status_code
         == 200

@@ -5,7 +5,12 @@ from flask_cors import CORS
 from app.config import load_config, parse_origins
 from app.db import close_db
 from app.routes import register_blueprints
-from app.security import apply_security_headers, enforce_body_size_limit, register_error_handlers
+from app.security import (
+    apply_security_headers,
+    decode_hex_body,
+    enforce_body_size_limit,
+    register_error_handlers,
+)
 
 
 def create_app(test_config=None):
@@ -31,6 +36,7 @@ def create_app(test_config=None):
         )
 
     app.before_request(enforce_body_size_limit)
+    app.before_request(decode_hex_body)
     app.after_request(apply_security_headers)
     app.teardown_appcontext(close_db)
     register_error_handlers(app)

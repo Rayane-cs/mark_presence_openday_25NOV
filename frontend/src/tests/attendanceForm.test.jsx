@@ -17,6 +17,13 @@ function renderFormPage() {
   )
 }
 
+function decodeRequestBody(body) {
+  const bytes = Uint8Array.from(body.match(/.{2}/g) || [], (byte) =>
+    Number.parseInt(byte, 16),
+  )
+  return JSON.parse(new TextDecoder().decode(bytes))
+}
+
 function fillValidForm() {
   fireEvent.change(screen.getByLabelText(/Full Name/i), {
     target: { value: '  Amine   Benali  ' },
@@ -324,7 +331,7 @@ describe('AttendanceForm submission states', () => {
 
     expect(await screen.findByRole('heading', { name: "You're marked present!" })).toBeInTheDocument()
     const [, reqInit] = fetchMock.mock.calls[0]
-    expect(JSON.parse(reqInit.body)).toEqual({
+    expect(decodeRequestBody(reqInit.body)).toEqual({
       full_name: 'Yasmine Khelifi',
       registration_number: '2025/ING-042',
       specialty: 'INFORMATIQUE',

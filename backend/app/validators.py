@@ -1,5 +1,6 @@
 import re
 import unicodedata
+from collections.abc import Collection
 
 ALLOWED_ATTENDANCE_FIELDS = frozenset(
     {"full_name", "registration_number", "specialty", "track", "level", "email"}
@@ -57,6 +58,20 @@ VALID_LEVELS = frozenset(LEVEL_MAP.values())
 _REG_RE = re.compile(r"^[A-Z0-9/-]{4,30}$")
 _EMAIL_LOCAL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._%+-]*[a-z0-9])?$")
 _EMAIL_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+_OTP_EMAIL_RE = re.compile(r"(?=.{6,30}@)[a-z0-9]+(?:\.[a-z0-9]+)*@gmail\.com")
+OTP_EVENT_SLUGS = frozenset({"game_jam", "huawei_ict"})
+OTP_REQUEST_FIELDS = frozenset(
+    {
+        "full_name",
+        "registration_number",
+        "email",
+        "event",
+        "speciality",
+        "lang",
+        "form_token",
+        "hp",
+    }
+)
 
 
 def _has_control_chars(value: str) -> bool:
@@ -224,6 +239,90 @@ def validate_attendance_payload(data) -> tuple[dict | None, dict[str, str]]:
         and cleaned["specialty"] != "INFORMATIQUE"
     ):
         errors["track"] = "ING program track is only available for Informatique."
+
+    if errors:
+        return None, errors
+    return cleaned, {}
+
+
+def validate_otp_request(
+    data, valid_events: Collection[str] = OTP_EVENT_SLUGS
+) -> tuple[dict | None, dict[str, str]]:
+    if not isinstance(data, dict) or any(not isinstance(key, str) for key in data):
+        return None, {"_body": "invalid_request"}
+
+    errors = {
+        key: "invalid_request"
+        for key in set(data) - OTP_REQUEST_FIELDS
+    }
+    cleaned: dict[str, str] = {}
+
+    raw_name = data.get("full_name")
+    if not isinstance(raw_name, str):
+        errors["full_name"] = "invalid_full_name"
+    else:
+        name = unicodedata.normalize("NFKC", raw_name).strip()
+        if (
+            not 5 <= len(name) <= 50
+            or "  " in name
+            or any(
+                char != " " and unicodedata.category(char)[0] not in ("L", "M")
+                for char in name
+            )
+        ):
+            errors["full_name"] = "invalid_full_name"
+        else:
+            cleaned["full_name"] = name
+
+    registration_number = data.get("registration_number")
+    if (
+        not isinstance(registration_number, str)
+        or not registration_number.isascii()
+        or not re.fullmatch(r"[0-9]{6,20}", registration_number)
+    ):
+        errors["registration_number"] = "invalid_registration_number"
+    else:
+        cleaned["registration_number"] = registration_number
+
+    raw_email = data.get("email")
+    if not isinstance(raw_email, str) or not raw_email.isascii():
+        errors["email"] = "invalid_email"
+    else:
+        email = raw_email.strip().lower()
+        if len(email) > 254 or not _OTP_EMAIL_RE.fullmatch(email):
+            errors["email"] = "invalid_email"
+        else:
+            cleaned["email"] = email
+
+    event = data.get("event")
+    if not isinstance(event, str) or event not in valid_events:
+        errors["event"] = "invalid_event"
+    else:
+        cleaned["event"] = event
+
+    raw_speciality = data.get("speciality")
+    if not isinstance(raw_speciality, str):
+        errors["speciality"] = "invalid_speciality"
+    else:
+        speciality = SPECIALTY_MAP.get(raw_speciality.upper())
+        if speciality not in {"INFORMATIQUE", "MATH", "PHYS", "CHIM"}:
+            errors["speciality"] = "invalid_speciality"
+        else:
+            cleaned["speciality"] = speciality
+
+    lang = data.get("lang")
+    if not isinstance(lang, str) or lang not in {"en", "ar"}:
+        errors["lang"] = "invalid_lang"
+    else:
+        cleaned["lang"] = lang
+
+    for field in ("form_token", "hp"):
+        if not isinstance(data.get(field), str):
+            errors[field] = "invalid_request"
+    if "form_token" in data and isinstance(data["form_token"], str):
+        cleaned["form_token"] = data["form_token"]
+    if "hp" in data and isinstance(data["hp"], str):
+        cleaned["hp"] = data["hp"]
 
     if errors:
         return None, errors

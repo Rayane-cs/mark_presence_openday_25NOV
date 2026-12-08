@@ -2,7 +2,7 @@ import csv
 from datetime import datetime, timezone
 import io
 
-from flask import Blueprint, Response, current_app, jsonify, request
+from flask import Blueprint, Response, current_app, g, jsonify, request
 from sqlalchemy import func, or_, select
 
 from app.auth import admin_required
@@ -341,25 +341,19 @@ def export_attendances_csv():
 @admin_required
 def admin_retry_emails():
     limit = 20
-    if request.get_data():
-        if not request.is_json:
-            return json_error(
-                415, "unsupported_media_type", "Content-Type must be application/json."
-            )
-        data = request.get_json(silent=True)
-        if not isinstance(data, dict):
-            return json_error(400, "bad_request", "Request body must be a JSON object.")
+    data = g.request_json
+    if data:
         unknown = set(data.keys()) - {"limit"}
         if unknown:
             return json_error(
                 422,
                 "validation_error",
                 "Validation failed.",
-                fields={str(k): "Unknown field is not allowed." for k in sorted(unknown)},
+                fields={str(key): "Unknown field is not allowed." for key in sorted(unknown)},
             )
         if "limit" in data:
             raw_limit = data["limit"]
-            if isinstance(raw_limit, bool) or not isinstance(raw_limit, int) or not (1 <= raw_limit <= 100):
+            if isinstance(raw_limit, bool) or not isinstance(raw_limit, int) or not 1 <= raw_limit <= 100:
                 return json_error(
                     422,
                     "validation_error",
@@ -368,6 +362,5 @@ def admin_retry_emails():
                 )
             limit = raw_limit
 
-    db = get_db()
-    counts = retry_failed_emails(limit, db, config=current_app.config, include_pending=True)
+    counts = retry_failed_emails(limit, get_db(), config=current_app.config, include_pending=True)
     return jsonify({**counts, "configured": is_email_configured(current_app.config)}), 200
