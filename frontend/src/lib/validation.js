@@ -1,7 +1,6 @@
 export const EVENT_INFO = {
   name: import.meta.env.VITE_EVENT_NAME || 'InfoBrains Open Day',
   date: 'December 9, 2026',
-  location: import.meta.env.VITE_EVENT_LOCATION || 'University Campus',
 }
 
 export const SPECIALTY_OPTIONS = [

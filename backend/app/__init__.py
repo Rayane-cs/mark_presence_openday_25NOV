@@ -32,7 +32,12 @@ def create_app(test_config=None):
             resources={r"/api/*": {"origins": origins}},
             supports_credentials=True,
             methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-            allow_headers=["Content-Type", "Authorization", "X-Requested-With"],
+            allow_headers=[
+                "Content-Type",
+                "Authorization",
+                "X-Requested-With",
+                "X-CSRF-Token",
+            ],
         )
 
     app.before_request(enforce_body_size_limit)

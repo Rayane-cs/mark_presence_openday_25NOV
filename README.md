@@ -32,9 +32,10 @@ Web application for students to mark their presence at the InfoBrains club unive
 
 ### 1. Supabase PostgreSQL Database
 
-1. Create a Supabase project and disable **Data API** in **Project Settings → API → Data API**. The Flask backend uses a direct PostgreSQL connection; it does not use Supabase client libraries, REST endpoints, or API keys.
-2. In **SQL Editor**, run `database/schema.sql`, then `database/indexes.sql` (see [database/README.md](./database/README.md)). Do not run `database/seed.sql` in production.
-3. In **Connect**, select **Transaction pooler** and copy its connection string. Use the pooler URL (port `6543`, user `postgres.<project-ref>`) as the backend's `DATABASE_URL`.
+1. Create a **staging** Supabase project first. Disable **Data API** in **Project Settings → API → Data API**. The Flask backend connects directly with SQLAlchemy and `DATABASE_URL`; it does not use Supabase client libraries, REST endpoints, or API keys.
+2. In **SQL Editor**, run each file as a separate query, in order: `database/schema.sql`, `database/indexes.sql`, then `database/migrations/002_v2.sql`. Use the manual steps in [database/README.md](./database/README.md). Do not run `database/seed.sql` in a hosted project.
+3. Confirm RLS is enabled on all nine application tables and that no policies were created. Keep the Data API disabled.
+4. In **Connect**, select **Transaction pooler** and copy its connection string. Configure the backend with the pooler URL (port `6543`, user `postgres.<project-ref>`) as `DATABASE_URL`. Percent-encode special characters in the database password.
 
 ### 2. Gmail SMTP (Email Delivery)
 
@@ -47,28 +48,28 @@ Web application for students to mark their presence at the InfoBrains club unive
 
 1. Import this GitHub repository in Vercel and set **Root Directory** to `backend`.
 2. `backend/vercel.json` routes all requests to `api/index.py` (which exports `app`) with `maxDuration: 30`, and `backend/.python-version` pins Python `3.12`.
-3. Configure **Production** and **Preview** environment variables (names only; set values in Vercel):
+3. Configure **Production** and **Preview** environment variables (names only; set values in Vercel). Preview should use a separate staging database and distinct signing secrets:
 
 | Variable | Production | Preview | Notes |
 | --- | --- | --- | --- |
 | `DATABASE_URL` | Required | Required (staging DB) | Supabase Transaction pooler URL; port `6543`, user `postgres.<project-ref>` |
 | `SECRET_KEY` | Required | Required (distinct) | Strong random key for signing session cookies |
+| `OTP_HMAC_SECRET` | Required | Required (distinct) | Strong random secret, different from `SECRET_KEY` |
 | `ADMIN_PASSWORD_HASH` | Required | Required | Bcrypt cost-12 hash from `backend/scripts/hash_password.py` |
-| `GMAIL_USER` | Required | Optional | Omit in Preview to skip real email delivery |
-| `GMAIL_APP_PASSWORD` | Required | Optional | Google App Password (never commit or log) |
-| `MAIL_FROM` | Required | Optional | e.g. `InfoBrains <club@gmail.com>` |
-| `EVENT_NAME` | Required | Required | Displayed in confirmation emails |
-| `EVENT_DATE` | Required | Required | Displayed in confirmation emails |
-| `EVENT_LOCATION` | Required | Required | Displayed in confirmation emails |
-| `FRONTEND_ORIGIN` | Required | Required | Exact frontend origin (`https://<app>.vercel.app`, no trailing `/`) |
+| `GMAIL_USER` | Required | Required for OTP testing | Gmail account used to deliver verification codes |
+| `GMAIL_APP_PASSWORD` | Required | Required for OTP testing | Google App Password (never commit or log) |
+| `MAIL_FROM` | Required | Required for OTP testing | e.g. `InfoBrains <club@gmail.com>` |
+| `FRONTEND_ORIGIN` | Required | Required | Exact frontend origin(s), comma separated, no trailing slash |
 | `FLASK_ENV` | Required | Required | Set to `production` in both Production and Preview |
 | `SESSION_HOURS` | Optional | Optional | Session TTL in hours (default `8`) |
+| `OTP_TTL_SEC` | Optional | Optional | OTP lifetime in seconds (default `180`) |
+| `MIN_FILL_SEC` | Optional | Optional | Minimum form-fill time before sending an OTP (default `3`) |
 
 4. Deploy and note the backend URL (e.g. `https://<backend>.vercel.app`).
 
 ### 4. Vercel Frontend Project (`Root Directory: frontend`)
 
-1. Confirm `frontend/vercel.json` rewrite destination already points to your deployed backend URL (`https://attendacebackend-henna.vercel.app/api/:path*`). Update it only if the backend URL changes.
+1. Confirm the `/api/:path*` rewrite in `frontend/vercel.json` points to your deployed backend project. Update only its destination if the backend URL changed. Merge the rewrite into the existing file; preserve the SPA fallback, security headers, and private-route `noindex` rule.
 2. Import the repository as a second Vercel project and set **Root Directory** to `frontend` (Build Command: `npm run build`, Output Directory: `dist`).
 3. Configure **Production** and **Preview** environment variables:
 
@@ -77,7 +78,6 @@ Web application for students to mark their presence at the InfoBrains club unive
 | `VITE_API_BASE_URL` | `/api` | `/api` | **Must be `/api`** — never the backend URL; the proxy in `vercel.json` forwards to the backend |
 | `VITE_ADMIN_PATH` | Required | Required | Set to `/private-rk25` (keep in sync with `robots.txt` & `vercel.json`) |
 | `VITE_EVENT_NAME` | Optional | Optional | Defaults to `InfoBrains Open Day` |
-| `VITE_EVENT_DATE` | Optional | Optional | Defaults to `November 25, 2026` |
 
 4. Deploy the frontend, then ensure backend `FRONTEND_ORIGIN` matches the deployed frontend origin and redeploy the backend if updated.
 
@@ -85,6 +85,19 @@ Web application for students to mark their presence at the InfoBrains club unive
 
 - [ ] `GET https://<frontend>.vercel.app/api/health` returns `{"status": "ok"}`.
 - [ ] `GET https://<frontend>.vercel.app/robots.txt` disallows `/private-rk25` and `/api/admin`.
-- [ ] `HEAD /private-rk25` returns `X-Robots-Tag: noindex, nofollow` and security headers (`CSP`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
-- [ ] Submitting the form on `/` returns `201`, displays `Africa/Algiers` check-in time, sends one confirmation email, and returns `409` on duplicate registration number.
-- [ ] Signing in at `/private-rk25` sets an `HttpOnly; Secure; SameSite=Strict` cookie, 6th bad attempt triggers `429`, 7s polling highlights new rows, and CSV export downloads with `Africa/Algiers` timestamps.
+- [ ] `GET /api/public/config` returns configured active events and a form token; closed events cannot start a registration.
+- [ ] Complete an English and Arabic OTP registration on a phone-sized viewport (390px). Verify the layout has no horizontal overflow, Arabic uses RTL, the email is masked on screen, and check-in times display in `Africa/Algiers`.
+- [ ] Confirm an incorrect OTP is rejected and a duplicate event registration returns `409`. No attendance row is created until OTP verification succeeds.
+- [ ] Signing in at `/private-rk25` creates a DB-backed session. Confirm the session cookie is `HttpOnly; Secure; SameSite=Strict`, the CSRF cookie is `Secure; SameSite=Strict`, and a sixth failed login attempt triggers `429`.
+- [ ] Test event open/close controls and registration flags; confirm changes appear in the admin audit list. CSV export remains authenticated and uses `Africa/Algiers` timestamps.
+- [ ] Confirm requests from an unlisted origin are not granted CORS access, all responses carry security headers, and the Supabase Data API is disabled.
+
+## Sensitive-data cleanup
+
+Run the backend cleanup script from the `backend` directory. It reports eligible rows without deleting by default:
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\purge_sensitive_data.py
+```
+
+Review the counts, confirm `DATABASE_URL` points to the intended project, then add `--apply` to delete expired OTP challenges, old rate-limit/login records, expired admin sessions, and security events older than 30 days. Attendance records and the admin audit log are not deleted. Schedule it daily only after validating the dry-run output on staging.

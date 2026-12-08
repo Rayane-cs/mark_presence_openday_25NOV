@@ -16,6 +16,8 @@ EXPECTED_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
     "Cache-Control": "no-store",
 }
@@ -29,9 +31,6 @@ def test_app_boots_with_missing_optional_env(monkeypatch):
         "GMAIL_USER",
         "GMAIL_APP_PASSWORD",
         "MAIL_FROM",
-        "EVENT_NAME",
-        "EVENT_DATE",
-        "EVENT_LOCATION",
         "FRONTEND_ORIGIN",
         "SESSION_HOURS",
     ):
@@ -90,6 +89,21 @@ def test_cors_allows_configured_origin_and_rejects_others():
         },
     )
     assert "Access-Control-Allow-Origin" not in rejected_opt.headers
+
+
+def test_admin_csrf_header_is_allowed_for_configured_patch_preflight():
+    app = create_app({"TESTING": True, "FRONTEND_ORIGIN": "https://openday.example.com"})
+    response = app.test_client().options(
+        "/api/admin/events/game_jam",
+        headers={
+            "Origin": "https://openday.example.com",
+            "Access-Control-Request-Method": "PATCH",
+            "Access-Control-Request-Headers": "content-type,x-requested-with,x-csrf-token",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers.get("Access-Control-Allow-Origin") == "https://openday.example.com"
+    assert "x-csrf-token" in response.headers.get("Access-Control-Allow-Headers", "").lower()
 
 
 def test_cors_ignores_wildcard_and_empty_origin():

@@ -1,44 +1,67 @@
-# Database Setup (Supabase PostgreSQL)
+# Supabase PostgreSQL Setup
 
-The Flask backend connects directly to PostgreSQL using `DATABASE_URL` and SQLAlchemy. It does not use `supabase-py`, the Supabase REST/Data API, or Supabase API keys. Timestamps are stored as `TIMESTAMPTZ` instants in UTC and displayed in `Africa/Algiers`.
+The Flask backend connects directly to PostgreSQL through SQLAlchemy and `DATABASE_URL`. It does not use `supabase-py`, the Supabase REST/Data API, or Supabase API keys. Use the Supabase Transaction pooler URL (port `6543`, user `postgres.<project-ref>`); encode special characters in the password. Timestamps are stored as UTC `TIMESTAMPTZ` values and displayed in `Africa/Algiers`.
 
-## New Supabase project
+## New project
 
-1. Create a Supabase project.
-2. In **Project Settings → API → Data API**, disable the Data API. The application does not need it.
-3. Open **SQL Editor**, create a new query, paste the complete contents of [`schema.sql`](./schema.sql), and click **Run**.
-4. Create another query, paste the complete contents of [`indexes.sql`](./indexes.sql), and click **Run**.
-5. In **Connect**, choose **Transaction pooler** and copy its connection string. Set that full string as `DATABASE_URL` in the backend environment. It must use port `6543` and the `postgres.<project-ref>` user. Keep the password private; do not put the URL in frontend variables or source control.
+1. Create a Supabase project. For a first run, use a staging project.
+2. In **Project Settings → API → Data API**, disable the Data API. This application does not need it.
+3. In the Supabase Dashboard, open **SQL Editor** and choose **New query**.
+4. Paste the complete contents of `schema.sql` and click **Run**. Wait for it to finish successfully.
+5. Create a separate query with the complete contents of `indexes.sql` and click **Run**.
+6. Create a third query with the complete contents of `migrations/002_v2.sql` and click **Run**.
+7. Verify RLS is enabled on all application tables (query below), and that no policies were created.
+8. Under **Connect**, copy the **Transaction pooler** connection string and set it as the backend's `DATABASE_URL`. Keep this secret out of source control and frontend variables.
 
-The schema enables row-level security on all three tables and creates no policies. The public Supabase API therefore has no table access; the backend connects as the `postgres` role. Never run [`seed.sql`](./seed.sql) against production.
+Run each file as a whole in the order above. Do not run `seed.sql` against a hosted project. The scripts create the schema but do not copy existing records.
 
-To confirm row-level security is enabled after running the schema:
+## Verify row-level security
+
+Run this in the SQL Editor. Every listed table should be returned with `relrowsecurity = true`.
 
 ```sql
 SELECT relname, relrowsecurity
 FROM pg_class
-WHERE relname IN ('attendances', 'email_logs', 'login_attempts');
+WHERE relnamespace = 'public'::regnamespace
+  AND relname IN (
+    'attendances', 'email_logs', 'login_attempts', 'events',
+    'otp_challenges', 'rate_events', 'admin_sessions',
+    'admin_audit_log', 'security_events'
+  )
+ORDER BY relname;
 ```
 
-Each result should have `relrowsecurity = true`. The unique constraint `uq_registration` on `attendances.registration_number` is what keeps duplicate check-ins returning HTTP 409.
+Confirm there are no policies on these application tables:
 
-## SQL file order
+```sql
+SELECT tablename, policyname
+FROM pg_policies
+WHERE schemaname = 'public'
+  AND tablename IN (
+    'attendances', 'email_logs', 'login_attempts', 'events',
+    'otp_challenges', 'rate_events', 'admin_sessions',
+    'admin_audit_log', 'security_events'
+  );
+```
 
-1. [`schema.sql`](./schema.sql) — creates the tables, constraints, and RLS settings.
-2. [`indexes.sql`](./indexes.sql) — creates secondary indexes.
-3. [`seed.sql`](./seed.sql) — optional local/development test records only.
+The second query should return no rows. Keep the Supabase Data API disabled as an additional boundary. The Flask backend connects directly as the project `postgres` role; do not add policies or expose API keys to the backend or frontend.
 
-These scripts create the schema; they do not copy existing records from a prior database.
+The v2 migration replaces the original registration-number unique constraint with a unique constraint on `(event, registration_number)`, so duplicate registration numbers within an event continue to return HTTP 409.
 
-## Existing PostgreSQL schemas
+## Existing PostgreSQL databases
 
-The files in [`migrations/`](./migrations) are only for upgrading earlier PostgreSQL versions of this schema. For a new Supabase project, run `schema.sql` and `indexes.sql` instead.
+Back up the database and rehearse the change on staging first. The numbered files are not a single automatic migration chain: `migrations/001_email_status_sending.sql` and `migrations/002_add_track.sql` are older, conditional upgrades for earlier schemas. Do not run those legacy migrations on a fresh install or unless that database needs their changes. For an existing schema that already has `schema.sql` and `indexes.sql`, review and apply only `migrations/002_v2.sql` in the SQL Editor.
 
-## Application transaction flow
+## Application flow
 
-When a student marks presence:
-1. The backend inserts the row into `attendances` with `email_status = 'pending'` and commits immediately.
-2. Only after the database commit succeeds does it claim `'sending'` (if configured) and send the confirmation email via Gmail SMTP.
-3. A final database update sets `email_status` (`'sent'` or `'failed'`) and `email_sent_at`, then appends an audit row to `email_logs`.
+1. A registration request is validated and an email verification code is sent.
+2. The attendance row is created only after the code is successfully verified.
+3. Admin sessions, OTP challenges, rate-limit records, attendance changes, and security events are stored in PostgreSQL. Admin changes are recorded in `admin_audit_log`.
 
-Committing before the SMTP call avoids holding a database transaction while an external service is slow or unavailable and ensures an email failure does not lose the attendance record.
+Sensitive cleanup can be previewed from the `backend` directory:
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\purge_sensitive_data.py
+```
+
+Review the counts and confirm `DATABASE_URL` points to the intended project before adding `--apply`. The script does not delete attendance records or admin audit rows.
