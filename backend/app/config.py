@@ -21,11 +21,6 @@ def parse_origins(raw: str | None) -> list[str]:
 def load_config() -> dict:
     return {
         "DATABASE_URL": os.environ.get("DATABASE_URL", "").strip(),
-        "DB_SSL_CA": os.environ.get("DB_SSL_CA", "").strip(),
-        "DB_SSL_MODE": os.environ.get("DB_SSL_MODE", "").strip().lower(),
-        "DB_CONNECT_TIMEOUT": _parse_int(os.environ.get("DB_CONNECT_TIMEOUT"), 5),
-        "DB_READ_TIMEOUT": _parse_int(os.environ.get("DB_READ_TIMEOUT"), 10),
-        "DB_WRITE_TIMEOUT": _parse_int(os.environ.get("DB_WRITE_TIMEOUT"), 10),
         "SECRET_KEY": os.environ.get("SECRET_KEY", ""),
         "ADMIN_PASSWORD_HASH": os.environ.get("ADMIN_PASSWORD_HASH", ""),
         "GMAIL_USER": os.environ.get("GMAIL_USER", "").strip(),

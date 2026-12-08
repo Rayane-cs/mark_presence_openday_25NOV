@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.models import LoginAttempt
 from app.security import json_error
-from app.time_utils import utc_now
+from app.time_utils import as_utc_datetime, utc_now
 
 SESSION_COOKIE_NAME = "infobrains_admin_session"
 SESSION_SALT = "admin-session"
@@ -153,7 +153,7 @@ def check_rate_limit(db: Session, ip_hash: str) -> int | None:
     if len(recent_failures) < RATE_LIMIT_MAX_FAILURES:
         return None
 
-    oldest_relevant = recent_failures[-RATE_LIMIT_MAX_FAILURES]
+    oldest_relevant = as_utc_datetime(recent_failures[-RATE_LIMIT_MAX_FAILURES])
     expires_at = oldest_relevant + timedelta(minutes=RATE_LIMIT_WINDOW_MINUTES)
     return max(1, int((expires_at - utc_now()).total_seconds()) + 1)
 

@@ -6,7 +6,7 @@ Web application for students to mark their presence at the InfoBrains club unive
 
 - **Frontend:** React (Vite) on Vercel (`/frontend`)
 - **Backend:** Flask (Python 3.12 serverless) on Vercel (`/backend`)
-- **Database:** MySQL 8+ on Railway (`/database`)
+- **Database:** Supabase PostgreSQL (`/database`)
 - **Email:** Gmail SMTP (`smtplib` with Google App Password)
 
 ## Folder Map
@@ -15,7 +15,7 @@ Web application for students to mark their presence at the InfoBrains club unive
 .
 ├── frontend/   # Vite + React client app + Vercel SPA/proxy config
 ├── backend/    # Flask serverless API, Gmail SMTP mailer, and tests
-├── database/   # SQL schema, indexes, migrations, and Railway docs
+├── database/   # PostgreSQL schema, indexes, migrations, and Supabase setup
 ├── .gitignore
 └── README.md
 ```
@@ -30,15 +30,11 @@ Web application for students to mark their presence at the InfoBrains club unive
 
 ## Deployment Guide
 
-### 1. Railway (MySQL Database)
+### 1. Supabase PostgreSQL Database
 
-1. Create a MySQL service in Railway.
-2. Copy the public connection string (`MYSQL_PUBLIC_URL`) and any TLS details from **Variables / Connect**.
-3. Run the SQL scripts manually in order (see [database/README.md](./database/README.md)):
-   - `database/schema.sql`
-   - `database/indexes.sql`
-   - Never run `database/seed.sql` in production.
-4. Set `DATABASE_URL` in the backend using `mysql+pymysql://...` (or `mysql://...`, which the backend normalizes to `mysql+pymysql://`) and set `DB_SSL_MODE=required` (or `DB_SSL_CA` if using a custom CA).
+1. Create a Supabase project and disable **Data API** in **Project Settings → API → Data API**. The Flask backend uses a direct PostgreSQL connection; it does not use Supabase client libraries, REST endpoints, or API keys.
+2. In **SQL Editor**, run `database/schema.sql`, then `database/indexes.sql` (see [database/README.md](./database/README.md)). Do not run `database/seed.sql` in production.
+3. In **Connect**, select **Transaction pooler** and copy its connection string. Use the pooler URL (port `6543`, user `postgres.<project-ref>`) as the backend's `DATABASE_URL`.
 
 ### 2. Gmail SMTP (Email Delivery)
 
@@ -55,9 +51,7 @@ Web application for students to mark their presence at the InfoBrains club unive
 
 | Variable | Production | Preview | Notes |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | Required | Required (staging DB) | Separate non-prod DB recommended for Preview |
-| `DB_SSL_MODE` | Required | Required | Set to `required` for Railway TLS |
-| `DB_SSL_CA` | Optional | Optional | CA cert path or inline PEM if verifying custom CA |
+| `DATABASE_URL` | Required | Required (staging DB) | Supabase Transaction pooler URL; port `6543`, user `postgres.<project-ref>` |
 | `SECRET_KEY` | Required | Required (distinct) | Strong random key for signing session cookies |
 | `ADMIN_PASSWORD_HASH` | Required | Required | Bcrypt cost-12 hash from `backend/scripts/hash_password.py` |
 | `GMAIL_USER` | Required | Optional | Omit in Preview to skip real email delivery |

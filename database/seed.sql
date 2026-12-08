@@ -12,10 +12,10 @@ INSERT INTO attendances (
     email_status,
     email_sent_at
 ) VALUES
-    ('Test Student One', 'TEST-0001', 'INFORMATIQUE', 'L3', 'fake.student1@example.com', 'sent', UTC_TIMESTAMP()),
+    ('Test Student One', 'TEST-0001', 'INFORMATIQUE', 'L3', 'fake.student1@example.com', 'sent', CURRENT_TIMESTAMP),
     ('Test Student Two', 'TEST-0002', 'MATH', 'M1', 'fake.student2@example.com', 'pending', NULL),
     ('Test Student Three', 'TEST-0003', 'PHYS', 'L2', 'fake.student3@example.com', 'failed', NULL),
-    ('Test Student Four', 'TEST-0004', 'CHIM', 'M2', 'fake.student4@example.com', 'sent', UTC_TIMESTAMP());
+    ('Test Student Four', 'TEST-0004', 'CHIM', 'M2', 'fake.student4@example.com', 'sent', CURRENT_TIMESTAMP);
 
 INSERT INTO email_logs (
     attendance_id,

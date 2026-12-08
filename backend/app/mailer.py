@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.config import load_config
 from app.models import Attendance, EmailLog
-from app.time_utils import utc_now
+from app.time_utils import as_utc_datetime, utc_now
 from app.validators import format_level
 
 GMAIL_SMTP_HOST = "smtp.gmail.com"
@@ -367,7 +367,7 @@ def recover_stuck_sending_emails(db: Session) -> int:
             select(func.max(EmailLog.created_at)).where(EmailLog.attendance_id == row.id)
         )
         effective_time = latest_log_at or row.created_at
-        if effective_time is None or effective_time > cutoff:
+        if effective_time is None or as_utc_datetime(effective_time) > cutoff:
             continue
 
         result = db.execute(

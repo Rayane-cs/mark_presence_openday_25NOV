@@ -1,6 +1,6 @@
 Flask
 SQLAlchemy
-PyMySQL
+psycopg[binary]
 cryptography
 bcrypt
 flask-cors
