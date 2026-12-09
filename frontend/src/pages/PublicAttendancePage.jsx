@@ -45,7 +45,7 @@ const SUCCESS_STEP = OTP_STEP + 1
 const COPY = {
   en: {
     language: 'العربية',
-    heading: 'Open Day registration',
+    heading: 'Mark Presence',
     stepLabel: (step) => `Step ${step} of ${OTP_STEP}`,
     steps: ['Full name', 'Registration number', 'Event', 'Specialty', 'Gmail address', 'Email code'],
     next: 'Next',
@@ -102,7 +102,7 @@ const COPY = {
   },
   ar: {
     language: 'English',
-    heading: 'التسجيل في اليوم المفتوح',
+    heading: 'تسجيل الحضور',
     stepLabel: (step) => `الخطوة ${step} من ${OTP_STEP}`,
     steps: ['الاسم الكامل', 'رقم التسجيل', 'الفعالية', 'التخصص', 'عنوان Gmail', 'رمز البريد'],
     next: 'التالي',
