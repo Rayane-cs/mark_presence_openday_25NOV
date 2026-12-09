@@ -174,8 +174,40 @@ def test_request_and_verify_sends_only_otp_and_consumes_challenge(tmp_path, monk
         assert challenge.email is None
         assert challenge.code_hmac == "0" * 64
 
-    assert app.test_client().post("/api/attendance").status_code == 404
     assert app.test_client().post("/api/admin/emails/retry").status_code == 404
+
+
+def test_direct_registration_creates_attendance_without_email_verification(tmp_path):
+    app, session_factory = _make_app(tmp_path)
+    client = app.test_client()
+    payload = _request_body(track="LMD", level="L3")
+
+    response = secure_post(
+        client,
+        "/api/attendance",
+        payload,
+        headers={"X-Real-IP": "198.51.100.10"},
+        environ_base={"REMOTE_ADDR": "10.0.0.2"},
+    )
+
+    assert response.status_code == 200
+    assert response.get_json() == {"full_name": "Amine Benali", "event": "game_jam"}
+    with session_factory() as session:
+        attendance = session.scalar(select(Attendance))
+        assert attendance.email == "student123@gmail.com"
+        assert attendance.email_status == "pending"
+        assert attendance.email_verified_at is None
+        assert session.scalar(select(OtpChallenge)) is None
+
+    duplicate = secure_post(
+        client,
+        "/api/attendance",
+        payload,
+        headers={"X-Real-IP": "198.51.100.10"},
+        environ_base={"REMOTE_ADDR": "10.0.0.2"},
+    )
+    assert duplicate.status_code == 409
+    assert duplicate.get_json() == {"code": "already_registered"}
 
 
 def test_otp_request_and_verify_persist_ing_first_year(tmp_path, monkeypatch):

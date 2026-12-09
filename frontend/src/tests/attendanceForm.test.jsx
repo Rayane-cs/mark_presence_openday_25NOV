@@ -9,7 +9,6 @@ const EVENTS = [
   { slug: 'huawei_ict', name: 'Huawei ICT', active: false },
 ]
 const FORM_TOKEN = 'signed-form-token'
-const CHALLENGE_ID = '33ec6ce3-5fc0-4bdb-92e3-ddeef63bab55'
 
 function jsonResponse(data, { status = 200, headers = {} } = {}) {
   const headerMap = new Map([
@@ -39,18 +38,8 @@ function setupApi() {
     if (path.endsWith('/public/config')) {
       return Promise.resolve(jsonResponse({ events: EVENTS, form_token: FORM_TOKEN }))
     }
-    if (path.endsWith('/otp/request')) {
-      return Promise.resolve(
-        jsonResponse({ challenge_id: CHALLENGE_ID, expires_in: 180, resend_after: 60 }),
-      )
-    }
-    if (path.endsWith('/otp/verify')) {
+    if (path.endsWith('/attendance')) {
       return Promise.resolve(jsonResponse({ full_name: 'Amine Benali', event: 'game_jam' }))
-    }
-    if (path.endsWith('/otp/resend')) {
-      return Promise.resolve(
-        jsonResponse({ challenge_id: CHALLENGE_ID, expires_in: 180, resend_after: 60 }),
-      )
     }
     return Promise.resolve(jsonResponse({ code: 'not_found' }, { status: 404 }))
   })
@@ -133,7 +122,7 @@ describe('OTP form validation', () => {
   })
 })
 
-describe('Public OTP registration flow', () => {
+describe('Public registration flow', () => {
   it('shows one field at a time, validates before advancing, and preserves earlier answers', async () => {
     setupApi()
     const { container } = renderPage()
@@ -197,14 +186,14 @@ describe('Public OTP registration flow', () => {
     expect(screen.queryByLabelText(/Full name/i)).not.toBeInTheDocument()
   })
 
-  it('switches to Arabic RTL and includes the selected language in the OTP request', async () => {
+  it('switches to Arabic RTL and submits the selected language directly', async () => {
     const { calls } = setupApi()
     const { container } = renderPage()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Switch to Arabic' }))
     expect(container.querySelector('.ib-page')).toHaveAttribute('lang', 'ar')
     expect(container.querySelector('.ib-page')).toHaveAttribute('dir', 'rtl')
-    expect(screen.getByRole('heading', { name: 'التسجيل في اليوم المفتوح' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'تسجيل الحضور' })).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText(/الاسم الكامل/), {
       target: { value: 'Amine Benali' },
@@ -224,24 +213,26 @@ describe('Public OTP registration flow', () => {
     fireEvent.change(screen.getByLabelText(/عنوان Gmail/), {
       target: { value: 'student123@gmail.com' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'إرسال رمز التحقق' }))
+    fireEvent.click(screen.getByRole('button', { name: 'إرسال' }))
 
-    expect(await screen.findByRole('heading', { name: 'تحقق من بريدك الإلكتروني' })).toBeInTheDocument()
-    const request = calls.find(({ path }) => path.endsWith('/otp/request'))
-    expect(decodeRequestBody(request.options.body).lang).toBe('ar')
+    expect(await screen.findByRole('heading', { name: 'تم تأكيد الحضور' })).toBeInTheDocument()
+    const request = calls.find(({ path }) => path.endsWith('/attendance'))
+    expect(decodeRequestBody(request.options.body)).toMatchObject({
+      email: 'student123@gmail.com',
+      lang: 'ar',
+    })
   })
 
-  it('requests a code, accepts a pasted OTP, and confirms without showing a check-in time', async () => {
+  it('submits the registration and shows success without email verification', async () => {
     const { calls } = setupApi()
     renderPage()
 
-    expect(await screen.findByRole('heading', { name: 'Open Day registration' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Mark Presence' })).toBeInTheDocument()
     await fillValidForm()
-    fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
 
-    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
-    expect(screen.getByText('A verification code was sent to st********@gmail.com.')).toBeInTheDocument()
-    const request = calls.find(({ path }) => path.endsWith('/otp/request'))
+    expect(await screen.findByRole('heading', { name: 'Attendance confirmed' })).toBeInTheDocument()
+    const request = calls.find(({ path }) => path.endsWith('/attendance'))
     expect(request.options.headers.get('Content-Type')).toBe('text/plain')
     expect(decodeRequestBody(request.options.body)).toEqual({
       full_name: 'Amine Benali',
@@ -256,12 +247,6 @@ describe('Public OTP registration flow', () => {
       hp: '',
     })
 
-    expect(screen.getByRole('button', { name: /Resend code in 60s/ })).toBeDisabled()
-    fireEvent.paste(screen.getByLabelText('Verification digit 1'), {
-      clipboardData: { getData: () => '12345678' },
-    })
-
-    expect(await screen.findByRole('heading', { name: 'Attendance confirmed' })).toBeInTheDocument()
     expect(
       screen.getByText('Your attendance has been marked successfully for “Game Jam”.'),
     ).toBeInTheDocument()
@@ -273,10 +258,10 @@ describe('Public OTP registration flow', () => {
     expect(screen.getByText('LMD')).toBeInTheDocument()
     expect(screen.getByText('L3')).toBeInTheDocument()
     expect(screen.queryByText(/Checked In|check-in time/i)).not.toBeInTheDocument()
-    expect(calls.some(({ path }) => path.endsWith('/otp/verify'))).toBe(true)
+    expect(calls.some(({ path }) => path.includes('/otp/'))).toBe(false)
 
     fireEvent.click(screen.getByRole('button', { name: 'New registration' }))
-    expect(await screen.findByRole('heading', { name: 'Open Day registration' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Mark Presence' })).toBeInTheDocument()
   })
 
   it('sets ING to first year and sends the selected program', async () => {
@@ -285,28 +270,14 @@ describe('Public OTP registration flow', () => {
     await fillValidForm({ track: 'ING', level: '' })
     expect(screen.queryByRole('radio', { name: 'L1' })).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }))
-    await screen.findByRole('heading', { name: 'Check your email' })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    await screen.findByRole('heading', { name: 'Attendance confirmed' })
 
-    const request = calls.find(({ path }) => path.endsWith('/otp/request'))
+    const request = calls.find(({ path }) => path.endsWith('/attendance'))
     expect(decodeRequestBody(request.options.body)).toMatchObject({
       track: 'ING',
       level: 'Y1',
     })
-  })
-
-  it('returns to email from the code step and preserves the disabled event choice', async () => {
-    setupApi()
-    renderPage()
-    await fillValidForm()
-    fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }))
-    await screen.findByRole('heading', { name: 'Check your email' })
-
-    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
-    expect(screen.getByLabelText(/Gmail address/i)).toHaveValue('student123@gmail.com')
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(screen.getByRole('radio', { name: /Huawei ICT/ })).toBeDisabled()
   })
 
   it('shows a generic rate limit message', async () => {
@@ -319,7 +290,7 @@ describe('Public OTP registration flow', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderPage()
     await fillValidForm()
-    fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
     expect(await screen.findByText('Too many attempts. Try again in a few minutes.')).toBeInTheDocument()
   })
 })

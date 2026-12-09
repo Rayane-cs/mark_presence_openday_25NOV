@@ -164,6 +164,82 @@ def _event_slugs(db) -> list[str]:
     return list(db.scalars(select(Event.slug)).all())
 
 
+@otp_bp.post("/api/attendance")
+def create_attendance():
+    data = g.request_json
+    secret_key = _config_secret("SECRET_KEY")
+    if not secret_key:
+        return _error("registration_unavailable", 503)
+
+    db = get_db()
+    ip_hash = hash_ip(get_client_ip(), secret_key)
+    now = utc_now()
+
+    if isinstance(data, dict) and data.get("hp"):
+        _record_security_event(db, "honeypot_hit", ip_hash)
+        return jsonify({"ok": True})
+
+    token_age = _form_token_age(data.get("form_token") if isinstance(data, dict) else None, secret_key, now)
+    if token_age is None:
+        return _error("invalid_request")
+    if token_age < int(current_app.config.get("MIN_FILL_SEC", 3)):
+        _record_security_event(db, "too_fast", ip_hash)
+        return jsonify({"ok": True})
+
+    cleaned, errors = validate_otp_request(data, _event_slugs(db))
+    if errors:
+        if "_body" in errors:
+            return _error("invalid_request")
+        return _error("validation_error", 422, errors)
+
+    event = _active_event(db, cleaned["event"])
+    if event is None or not event.is_active:
+        db.rollback()
+        return _error("event_closed", 403)
+
+    duplicate = db.scalar(
+        select(Attendance.id).where(
+            Attendance.event == cleaned["event"],
+            or_(
+                Attendance.registration_number == cleaned["registration_number"],
+                Attendance.email == cleaned["email"],
+            ),
+        )
+    )
+    if duplicate is not None:
+        db.rollback()
+        return _error("already_registered", 409)
+
+    email_hash = hash_ip(cleaned["email"], secret_key)
+    if not _check_send_rates(db, ip_hash, email_hash, now):
+        db.rollback()
+        _record_security_event(db, "rate_limited", ip_hash)
+        return _error("rate_limited", 429)
+
+    attendance = Attendance(
+        event=cleaned["event"],
+        full_name=cleaned["full_name"],
+        registration_number=cleaned["registration_number"],
+        specialty=cleaned["speciality"],
+        track=cleaned["track"],
+        level=cleaned["level"],
+        email=cleaned["email"],
+        email_status="pending",
+        lang=cleaned["lang"],
+    )
+    try:
+        with db.begin_nested():
+            db.add(attendance)
+            db.flush()
+    except IntegrityError:
+        db.rollback()
+        return _error("already_registered", 409)
+
+    _record_send_rates(db, ip_hash, email_hash, now)
+    db.commit()
+    return jsonify({"full_name": attendance.full_name, "event": event.slug})
+
+
 @otp_bp.post("/api/otp/request")
 def request_otp():
     data = g.request_json

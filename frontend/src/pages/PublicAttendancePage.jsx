@@ -36,18 +36,16 @@ const EMPTY_FORM = {
   level: '',
   hp: '',
 }
-const OTP_LENGTH = 8
 const FORM_FIELDS = ['full_name', 'registration_number', 'event', 'speciality', 'email']
 const EMAIL_STEP = FORM_FIELDS.indexOf('email') + 1
 const SPECIALITY_STEP = FORM_FIELDS.indexOf('speciality') + 1
-const OTP_STEP = FORM_FIELDS.length + 1
-const SUCCESS_STEP = OTP_STEP + 1
+const SUCCESS_STEP = FORM_FIELDS.length + 1
 const COPY = {
   en: {
     language: 'العربية',
     heading: 'Mark Presence',
-    stepLabel: (step) => `Step ${step} of ${OTP_STEP}`,
-    steps: ['Full name', 'Registration number', 'Event', 'Specialty', 'Gmail address', 'Email code'],
+    stepLabel: (step) => `Step ${step} of ${FORM_FIELDS.length}`,
+    steps: ['Full name', 'Registration number', 'Event', 'Specialty', 'Gmail address'],
     next: 'Next',
     back: 'Back',
     configError: 'Registration details could not be loaded. Try again.',
@@ -68,15 +66,8 @@ const COPY = {
       PHYS: 'Physique',
       CHIM: 'Chimie',
     },
-    sendCode: 'Send verification code',
-    sending: 'Sending code...',
-    otpHeading: 'Check your email',
-    codeSent: (email) => `A verification code was sent to ${email}.`,
-    codeGroup: 'Eight digit verification code',
-    digit: (index) => `Verification digit ${index}`,
-    resendIn: (seconds) => `Resend code in ${seconds}s`,
-    resend: 'Resend code',
-    changeEmail: 'Change email',
+    submit: 'Submit',
+    submitting: 'Submitting...',
     successHeading: 'Attendance confirmed',
     successMessage: (event) => `Your attendance has been marked successfully for “${event}”.`,
     successThanks: (name) => `Thank you, ${name}. Your registration details are below.`,
@@ -86,9 +77,6 @@ const COPY = {
     rateLimited: 'Too many attempts. Try again in a few minutes.',
     alreadyRegistered: 'This email or registration number is already registered for this event.',
     eventClosed: 'Registration for this event is closed.',
-    mailUnavailable: 'Email delivery is unavailable. Try again later.',
-    invalidCode: 'That code is not valid. Check it and try again.',
-    challengeExpired: 'This code has expired. Request a new code.',
     invalidRequest: 'This request could not be verified. Reload and try again.',
     fieldErrors: {
       full_name: 'Enter a name using letters and single spaces.',
@@ -103,8 +91,8 @@ const COPY = {
   ar: {
     language: 'English',
     heading: 'تسجيل الحضور',
-    stepLabel: (step) => `الخطوة ${step} من ${OTP_STEP}`,
-    steps: ['الاسم الكامل', 'رقم التسجيل', 'الفعالية', 'التخصص', 'عنوان Gmail', 'رمز البريد'],
+    stepLabel: (step) => `الخطوة ${step} من ${FORM_FIELDS.length}`,
+    steps: ['الاسم الكامل', 'رقم التسجيل', 'الفعالية', 'التخصص', 'عنوان Gmail'],
     next: 'التالي',
     back: 'السابق',
     configError: 'تعذر تحميل معلومات التسجيل. حاول مرة أخرى.',
@@ -125,15 +113,8 @@ const COPY = {
       PHYS: 'الفيزياء',
       CHIM: 'الكيمياء',
     },
-    sendCode: 'إرسال رمز التحقق',
-    sending: 'جارٍ إرسال الرمز...',
-    otpHeading: 'تحقق من بريدك الإلكتروني',
-    codeSent: (email) => `أُرسل رمز التحقق إلى ${email}.`,
-    codeGroup: 'رمز تحقق من ثمانية أرقام',
-    digit: (index) => `رقم التحقق ${index}`,
-    resendIn: (seconds) => `إعادة إرسال الرمز بعد ${seconds} ث`,
-    resend: 'إعادة إرسال الرمز',
-    changeEmail: 'تغيير البريد الإلكتروني',
+    submit: 'إرسال',
+    submitting: 'جارٍ الإرسال...',
     successHeading: 'تم تأكيد الحضور',
     successMessage: (event) => `تم تسجيل حضورك بنجاح في فعالية «${event}».`,
     successThanks: (name) => `شكرًا لك، ${name}. إليك تفاصيل تسجيلك.`,
@@ -143,9 +124,6 @@ const COPY = {
     rateLimited: 'محاولات كثيرة. حاول مرة أخرى بعد بضع دقائق.',
     alreadyRegistered: 'هذا البريد أو رقم التسجيل مسجل مسبقًا في هذه الفعالية.',
     eventClosed: 'التسجيل في هذه الفعالية مغلق.',
-    mailUnavailable: 'خدمة البريد غير متاحة. حاول مرة أخرى لاحقًا.',
-    invalidCode: 'الرمز غير صحيح. تحقق منه وحاول مرة أخرى.',
-    challengeExpired: 'انتهت صلاحية الرمز. اطلب رمزًا جديدًا.',
     invalidRequest: 'تعذر التحقق من الطلب. أعد تحميل الصفحة وحاول مرة أخرى.',
     fieldErrors: {
       full_name: 'أدخل اسمًا بالحروف والمسافات المفردة فقط.',
@@ -166,18 +144,8 @@ function apiMessage(error, copy) {
   }
   if (error.code === 'already_registered') return copy.alreadyRegistered
   if (error.code === 'event_closed') return copy.eventClosed
-  if (error.code === 'mail_unavailable') return copy.mailUnavailable
-  if (error.code === 'invalid_code') return copy.invalidCode
-  if (error.code === 'challenge_expired' || error.code === 'invalid_challenge') {
-    return copy.challengeExpired
-  }
   if (error.code === 'invalid_request') return copy.invalidRequest
   return copy.connectionError
-}
-
-function maskEmail(email) {
-  const [local = '', domain = ''] = email.split('@')
-  return `${local.slice(0, 2)}${'*'.repeat(Math.max(2, local.length - 2))}@${domain}`
 }
 
 function LanguageToggle({ lang, onChange }) {
@@ -204,13 +172,9 @@ export function PublicAttendancePage() {
   const [fieldErrors, setFieldErrors] = useState({})
   const [step, setStep] = useState(1)
   const [slideDirection, setSlideDirection] = useState('forward')
-  const [challengeId, setChallengeId] = useState('')
-  const [otpDigits, setOtpDigits] = useState(Array(OTP_LENGTH).fill(''))
-  const [resendRemaining, setResendRemaining] = useState(0)
   const [statusMessage, setStatusMessage] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(null)
-  const digitRefs = useRef([])
   const submittingRef = useRef(false)
 
   function moveToStep(nextStep) {
@@ -277,15 +241,6 @@ export function PublicAttendancePage() {
     }
   }, [refreshConfig])
 
-  useEffect(() => {
-    if (!resendRemaining) return undefined
-    const timer = window.setInterval(
-      () => setResendRemaining((remaining) => Math.max(0, remaining - 1)),
-      1000,
-    )
-    return () => window.clearInterval(timer)
-  }, [resendRemaining > 0])
-
   function changeField(field) {
     return (event) => {
       const value = event.target.value
@@ -341,7 +296,7 @@ export function PublicAttendancePage() {
     )
   }
 
-  async function handleRequestCode() {
+  async function handleRegistrationSubmit() {
     if (submittingRef.current) return
 
     const { cleaned, errors } = validateOtpForm(form, events)
@@ -359,19 +314,19 @@ export function PublicAttendancePage() {
     setFieldErrors({})
     setStatusMessage('')
     try {
-      const result = await api.post('/otp/request', {
+      await api.post('/attendance', {
         ...cleaned,
         lang,
         form_token: formToken,
         hp: form.hp,
       })
       setForm((current) => ({ ...current, ...cleaned }))
-      setChallengeId(result.challenge_id)
-      setOtpDigits(Array(OTP_LENGTH).fill(''))
-      setResendRemaining(result.resend_after)
-      moveToStep(OTP_STEP)
-      setStatusMessage('')
-      window.setTimeout(() => digitRefs.current[0]?.focus(), 0)
+      const selectedEvent = events.find((item) => item.slug === cleaned.event)
+      setSubmitted({
+        ...cleaned,
+        event_name: selectedEvent?.name || cleaned.event,
+      })
+      moveToStep(SUCCESS_STEP)
     } catch (error) {
       if (error instanceof ApiError && error.status === 422 && error.fields) {
         showFirstFieldError(error.fields)
@@ -387,7 +342,7 @@ export function PublicAttendancePage() {
   function handleStepSubmit(event) {
     event.preventDefault()
     if (step === EMAIL_STEP) {
-      handleRequestCode()
+      handleRegistrationSubmit()
       return
     }
 
@@ -411,94 +366,10 @@ export function PublicAttendancePage() {
     moveToStep(step + 1)
   }
 
-  async function verifyCode(code) {
-    if (submittingRef.current || !challengeId || code.length !== OTP_LENGTH) return
-    submittingRef.current = true
-    setIsSubmitting(true)
-    setStatusMessage('')
-    try {
-      const result = await api.post('/otp/verify', {
-        challenge_id: challengeId,
-        code,
-      })
-      const selectedEvent = events.find((item) => item.slug === form.event)
-      setSubmitted({
-        full_name: result.full_name,
-        registration_number: form.registration_number,
-        email: form.email,
-        speciality: form.speciality,
-        track: form.track,
-        level: form.level,
-        event_name: selectedEvent?.name || form.event,
-      })
-      moveToStep(SUCCESS_STEP)
-    } catch (error) {
-      setStatusMessage(apiMessage(error, copy))
-      if (error instanceof ApiError && error.code === 'challenge_expired') {
-        setResendRemaining(0)
-      }
-      if (error instanceof ApiError && error.code === 'invalid_code') {
-        setOtpDigits(Array(OTP_LENGTH).fill(''))
-        digitRefs.current[0]?.focus()
-      }
-    } finally {
-      submittingRef.current = false
-      setIsSubmitting(false)
-    }
-  }
-
-  function changeDigit(index, value) {
-    const digit = value.replace(/[^0-9]/g, '').slice(-1)
-    const next = [...otpDigits]
-    next[index] = digit
-    setOtpDigits(next)
-    setStatusMessage('')
-    if (digit && index < OTP_LENGTH - 1) digitRefs.current[index + 1]?.focus()
-    if (next.every(Boolean)) verifyCode(next.join(''))
-  }
-
-  function pasteCode(event) {
-    event.preventDefault()
-    const pasted = event.clipboardData.getData('text').replace(/[^0-9]/g, '').slice(0, OTP_LENGTH)
-    if (!pasted) return
-    const next = Array(OTP_LENGTH).fill('')
-    for (let index = 0; index < pasted.length; index += 1) next[index] = pasted[index]
-    setOtpDigits(next)
-    digitRefs.current[Math.min(pasted.length, OTP_LENGTH) - 1]?.focus()
-    if (pasted.length === OTP_LENGTH) verifyCode(pasted)
-  }
-
-  async function handleResend() {
-    if (!challengeId || resendRemaining || isSubmitting) return
-    setStatusMessage('')
-    setIsSubmitting(true)
-    try {
-      const result = await api.post('/otp/resend', { challenge_id: challengeId })
-      setResendRemaining(result.resend_after)
-      setOtpDigits(Array(OTP_LENGTH).fill(''))
-      digitRefs.current[0]?.focus()
-    } catch (error) {
-      setStatusMessage(apiMessage(error, copy))
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  function changeEmail() {
-    moveToStep(EMAIL_STEP)
-    setChallengeId('')
-    setOtpDigits(Array(OTP_LENGTH).fill(''))
-    setResendRemaining(0)
-    setStatusMessage('')
-  }
-
   function resetRegistration() {
     setSubmitted(null)
     setForm(EMPTY_FORM)
     setFieldErrors({})
-    setChallengeId('')
-    setOtpDigits(Array(OTP_LENGTH).fill(''))
-    setResendRemaining(0)
     setStatusMessage('')
     moveToStep(1)
   }
@@ -587,14 +458,14 @@ export function PublicAttendancePage() {
             role="progressbar"
             aria-label={copy.stepLabel(step)}
             aria-valuemin={1}
-            aria-valuemax={OTP_STEP}
+            aria-valuemax={FORM_FIELDS.length}
             aria-valuenow={step}
             aria-valuetext={`${copy.steps[step - 1]}, ${copy.stepLabel(step)}`}
           >
             <span
               className="ib-step-progress__fill"
               style={{
-                transform: `scaleX(${step / OTP_STEP})`,
+                transform: `scaleX(${step / FORM_FIELDS.length})`,
                 transformOrigin: lang === 'ar' ? 'right' : 'left',
               }}
             />
@@ -752,7 +623,7 @@ export function PublicAttendancePage() {
               <div className="ib-form-actions">
                 <SubmitButton
                   loading={isSubmitting}
-                  loadingText={copy.sending}
+                  loadingText={copy.submitting}
                   trailingIcon={<ArrowRightIcon size={17} />}
                   className="ib-btn--magnetic"
                   onPointerMove={handleMagneticPointer}
@@ -760,7 +631,7 @@ export function PublicAttendancePage() {
                   fullWidth
                   disabled={step === EMAIL_STEP && (Boolean(configError) || !formToken)}
                 >
-                  {step === EMAIL_STEP ? copy.sendCode : copy.next}
+                  {step === EMAIL_STEP ? copy.submit : copy.next}
                 </SubmitButton>
                 {step > 1 && (
                   <SubmitButton
@@ -779,43 +650,7 @@ export function PublicAttendancePage() {
               </div>
             </div>
           </form>
-        ) : (
-          <section className="ib-otp-step" aria-labelledby="otp-heading">
-            <h2 id="otp-heading">{copy.otpHeading}</h2>
-            <p>{copy.codeSent(maskEmail(form.email))}</p>
-            <div className="ib-otp-inputs" role="group" aria-label={copy.codeGroup}>
-              {otpDigits.map((digit, index) => (
-                <input
-                  key={index}
-                  ref={(element) => { digitRefs.current[index] = element }}
-                  aria-label={copy.digit(index + 1)}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete={index === 0 ? 'one-time-code' : 'off'}
-                  maxLength={1}
-                  value={digit}
-                  disabled={isSubmitting}
-                  dir="ltr"
-                  onChange={(event) => changeDigit(index, event.target.value)}
-                  onPaste={pasteCode}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Backspace' && !digit && index > 0) {
-                      digitRefs.current[index - 1]?.focus()
-                    }
-                  }}
-                />
-              ))}
-            </div>
-            <div className="ib-otp-actions">
-              <button type="button" onClick={handleResend} disabled={Boolean(resendRemaining) || isSubmitting}>
-                {resendRemaining ? copy.resendIn(resendRemaining) : copy.resend}
-              </button>
-              <button type="button" onClick={changeEmail} disabled={isSubmitting}>
-                {copy.changeEmail}
-              </button>
-            </div>
-          </section>
-        )}
+        ) : null}
       </Card>
     </PageShell>
   )

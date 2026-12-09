@@ -348,10 +348,9 @@ def test_csv_export_bom_injection_protection_filters_and_timezones(tmp_path):
     assert len(ing_rows) == 2  # header + 1 ING row
 
 
-def test_legacy_registration_and_confirmation_email_retry_routes_are_removed(tmp_path):
+def test_confirmation_email_retry_route_is_removed(tmp_path):
     app, _ = _make_admin_app(tmp_path)
     client = app.test_client()
-    assert client.post("/api/attendance").status_code == 404
     assert client.post("/api/admin/emails/retry").status_code == 404
 
 
